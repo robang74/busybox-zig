@@ -78,4 +78,16 @@
 # define IF_FEATURE_MOUNT_LOOP_CREATE(...) __VA_ARGS__
 #endif
 
+#ifdef MAKE_SUID
+# define IF_FEATURE_SHADOWPASSWDS(...) __VA_ARGS__ "CONFIG_FEATURE_SHADOWPASSWDS"
+#else
+# define IF_FEATURE_SHADOWPASSWDS(...) __VA_ARGS__
+#endif
+
+#ifdef MAKE_SUID
+# define IF_OD(...) __VA_ARGS__ "CONFIG_OD"
+#else
+# define IF_OD(...) __VA_ARGS__
+#endif
+
 #include "autoconf_inner.h"

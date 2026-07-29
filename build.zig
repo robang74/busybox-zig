@@ -7,6 +7,23 @@ pub fn build(b: *std.Build) void {
     const busybox_dep = b.dependency("busybox", .{});
     const headers = b.step("headers", "install generated headers");
 
+    const h_wf = b.addWriteFiles();
+    _ = h_wf.addCopyFile(busybox_dep.path("include/libbb.h"), "zig_busybox/libbb.h");
+    _ = h_wf.addCopyFile(busybox_dep.path("include/busybox.h"), "zig_busybox/busybox.h");
+    inline for (&.{
+        "platform.h",
+        "xatonum.h",
+        "dump.h",
+        "inet_common.h",
+        "xregex.h",
+        "applet_metadata.h",
+        "unicode.h",
+    }) |hf| {
+        _ = h_wf.addCopyFile(busybox_dep.path(b.fmt("include/{s}", .{hf})), hf);
+    }
+    _ = h_wf.addCopyDirectory(b.path("include"), "", .{});
+    // _ = h_wf.addCopyFile(busybox_dep.path("include/common_bufsiz.h"), "common_bufsiz.h");
+
     const autoconf_h = b.addConfigHeader(.{
         .style = .blank,
         .include_path = "autoconf_inner.h",
@@ -574,7 +591,7 @@ pub fn build(b: *std.Build) void {
         .file = busybox_dep.path("applets/applet_tables.c"),
     });
 
-    apptables.root_module.addIncludePath(b.path("include"));
+    apptables.root_module.addIncludePath(h_wf.getDirectory());
     apptables.root_module.addIncludePath(autoconf_h.getOutputDir());
     const apptables_run = b.addRunArtifact(apptables);
     headers.dependOn(&apptables_run.step);
@@ -594,9 +611,9 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-    libbbmod.addIncludePath(b.path("include"));
     libbbmod.addIncludePath(autoconf_h.getOutputDir());
-    libbbmod.addIncludePath(busybox_dep.path("include"));
+    libbbmod.addIncludePath(h_wf.getDirectory());
+    // libbbmod.addIncludePath(busybox_dep.path("include"));
 
     libbbmod.addCSourceFiles(.{
         .root = busybox_dep.path("libbb"),
@@ -760,14 +777,15 @@ pub fn build(b: *std.Build) void {
 
 const flags = .{
     // "-std=c99",
-    "-include",
-    "include/autoconf.h", // TODO: this is bad. find a better solution for this
+    // "-include",
+    // "include/autoconf.h", // TODO: this is bad. find a better solution for this
     "-D_GNU_SOURCE",
     "-DNDEBUG",
     "-D_LARGEFILE_SOURCE",
     "-D_LARGEFILE64_SOURCE",
     "-D_FILE_OFFSET_BITS=64",
     "-D_TIME_BITS=64",
+    "-DENABLE_LONG_OPTS=1",
     "-DBB_VER=\"1.37.0\"",
     "-Wall",
     "-Wshadow",
