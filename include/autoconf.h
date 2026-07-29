@@ -17,6 +17,14 @@
 #define IF_NOT_FEATURE_MTAB_SUPPORT(...) __VA_ARGS__
 #define IF_FEATURE_CP_REFLINK(...)
 #define IF_NOT_FEATURE_CP_REFLINK(...) __VA_ARGS__
+#define IF_FEATURE_INDIVIDUAL(...)
+#define IF_NOT_FEATURE_INDIVIDUAL(...) __VA_ARGS__
+#define IF_FEATURE_SUID_CONFIG(...)
+#define IF_NOT_FEATURE_SUID_CONFIG(...) __VA_ARGS__
+#define IF_FEATURE_SUID_CONFIG_QUIET(...)
+#define IF_NOT_FEATURE_SUID_CONFIG_QUIET(...) __VA_ARGS__
+#define IF_FEATURE_SH_STANDALONE(...)
+#define IF_NOT_FEATURE_SH_STANDALONE(...) __VA_ARGS__
 
 #ifdef MAKE_SUID
 # define IF_CHOWN(...) __VA_ARGS__ "CONFIG_CHOWN"
@@ -89,5 +97,20 @@
 #else
 # define IF_OD(...) __VA_ARGS__
 #endif
+#define IF_NOT_OD(...)
+
+#ifdef MAKE_SUID
+# define IF_FEATURE_SUID(...) __VA_ARGS__ "CONFIG_FEATURE_SUID"
+#else
+# define IF_FEATURE_SUID(...) __VA_ARGS__
+#endif
+#define IF_NOT_FEATURE_SUID(...)
+
+#ifdef MAKE_SUID
+# define IF_FEATURE_INSTALLER(...) __VA_ARGS__ "CONFIG_FEATURE_INSTALLER"
+#else
+# define IF_FEATURE_INSTALLER(...) __VA_ARGS__
+#endif
+#define IF_NOT_FEATURE_INSTALLER(...)
 
 #include "autoconf_inner.h"

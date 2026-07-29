@@ -46,6 +46,7 @@ pub fn build(b: *Build) void {
 
         .ENABLE_ADDUSER = 1,
         .ENABLE_ADDGROUP = 0,
+        .ENABLE_BUSYBOX = 1,
         .ENABLE_CHPASSWD = 0,
         .ENABLE_EXTRA_COMPAT = 1,
         .ENABLE_DESKTOP = 0,
@@ -563,6 +564,7 @@ pub fn build(b: *Build) void {
         .ENABLE_PID_FILE_PATH = 0,
         .CONFIG_PID_FILE_PATH = "",
 
+        .ENABLE_SHOW_USAGE = 0,
         .ENABLE_PASSWD = 1,
         .ENABLE_BASE32 = 1,
         .ENABLE_BUILD_LIBBUSYBOX = 0,
