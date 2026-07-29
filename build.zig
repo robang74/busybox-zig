@@ -500,33 +500,69 @@ pub fn build(b: *std.Build) void {
         .ENABLE_FEATURE_KMSG_SYSLOG = 0,
         .ENABLE_PIDOF = 0,
         .ENABLE_PMAP = 0,
+        .ENABLE_KILL = 1,
         .ENABLE_KILLALL = 1,
+        .ENABLE_KILLALL5 = 1,
         .ENABLE_PKILL = 0,
         .ENABLE_SESTATUS = 0,
+        .ENABLE_PGREP = 0,
+        .ENABLE_USE_BB_CRYPT = 1,
+        .ENABLE_USE_BB_CRYPT_SHA = 0,
+        .ENABLE_RUN_INIT = 1,
+        .ENABLE_ROUTE = 1,
+        .ENABLE_IOCTL_HEX2STR_ERROR = 1,
+        .ENABLE_VERBOSE_RESOLUTION_ERRORS = 0,
+        .ENABLE_FLOAT_DURATION = 1,
+        .ENABLE_WARN_SIMPLE_MSG = 0,
+        .CONFIG_FEATURE_COPYBUF_KB = 4,
+        .CONFIG_MD5_SMALL = 1,
+        .CONFIG_SHA1_SMALL = 3,
+        .CONFIG_SHA3_SMALL = 1,
+        .ENABLE_BASE32 = 1,
+        .ENABLE_BUILD_LIBBUSYBOX = 0,
+        .ENABLE_IFPLUGD = 0,
+        .ENABLE_INSTALL_NO_USR = 0,
+        .ENABLE_LFS = 1,
+        .ENABLE_LOCALE_SUPPORT = 0,
+        .ENABLE_LONG_OPTS = 1,
+        .ENABLE_LOOP_CONFIGURE = 0,
+        .ENABLE_MONOTONIC_SYSCALL = 1,
+        .ENABLE_NO_LOOP_CONFIGURE = 0,
+        .ENABLE_NOMMU = 0,
+        .ENABLE_OD = 1,
+        .ENABLE_SHA1_HWACCEL = 1,
+        .ENABLE_SHA256_HWACCEL = 1,
+        .ENABLE_SHA512SUM = 1,
+        .ENABLE_TEST = 1,
+        .ENABLE_TEST1 = 1,
+        .ENABLE_TEST2 = 1,
+        .ENABLE_TRY_LOOP_CONFIGURE = 1,
+        .ENABLE_UEVENT = 0,
+        .ENABLE_UNICODE_SUPPORT = 0,
+        .ENABLE_UNICODE_USING_LOCALE = 0,
+        .ENABLE_UNIT_TEST = 0,
+        .ENABLE_USE_BB_PWD_GRP = 0,
+        .ENABLE_XXD = 1,
     });
 
     headers.dependOn(&b.addInstallHeaderFile(autoconf_h.getOutputFile(), "autoconf_inner.h").step);
 
-    const busybox = b.addModule("busybox", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const exe = b.addExecutable(.{
-        .name = "busybox",
-        .root_module = busybox,
-    });
-    b.installArtifact(exe);
+    // const busybox = b.addModule("busybox", .{
+    //     .target = target,
+    //     .optimize = optimize,
+    // });
+    // const exe = b.addExecutable(.{
+    //     .name = "busybox",
+    //     .root_module = busybox,
+    // });
+    // b.installArtifact(exe);
+
     const busybox_dep = b.dependency("busybox", .{});
 
     const libbbmod = b.addModule("libbb", .{
         .target = target,
         .optimize = optimize,
         .link_libc = true,
-    });
-    const libbb = b.addLibrary(.{
-        .name = "bb",
-        .root_module = libbbmod,
-        .linkage = .static,
     });
     libbbmod.addIncludePath(b.path("include"));
     libbbmod.addIncludePath(autoconf_h.getOutputDir());
@@ -683,11 +719,49 @@ pub fn build(b: *std.Build) void {
     //     .files = &.{"usage.c"},
     //     .flags = &flags,
     // });
-    busybox.linkLibrary(libbb);
+    const libbb = b.addLibrary(.{
+        .name = "bb",
+        .root_module = libbbmod,
+        .linkage = .static,
+    });
+    b.installArtifact(libbb);
+    // busybox.linkLibrary(libbb);
 }
 
 const flags = .{
     // "-std=c99",
     "-include",
     "include/autoconf.h", // TODO: this is bad. find a better solution for this
+    "-D_GNU_SOURCE",
+    "-DNDEBUG",
+    "-D_LARGEFILE_SOURCE",
+    "-D_LARGEFILE64_SOURCE",
+    "-D_FILE_OFFSET_BITS=64",
+    "-D_TIME_BITS=64",
+    "-DBB_VER=\"1.37.0\"",
+    "-Wall",
+    "-Wshadow",
+    "-Wwrite-strings",
+    "-Wundef",
+    "-Wstrict-prototypes",
+    "-Wunused",
+    "-Wunused-parameter",
+    "-Wunused-function",
+    "-Wunused-value",
+    "-Wmissing-prototypes",
+    "-Wmissing-declarations",
+    "-Wno-format-security",
+    "-Wdeclaration-after-statement",
+    "-Wold-style-definition",
+    "-fno-builtin-strlen",
+    "-fomit-frame-pointer",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-funsigned-char",
+    "-static-libgcc",
+    "-falign-functions=1",
+    "-falign-loops=1",
+    "-fno-unwind-tables",
+    "-fno-asynchronous-unwind-tables",
+    "-fno-builtin-fprintf",
 };

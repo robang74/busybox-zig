@@ -7,6 +7,9 @@
 #define IF_NOT_FREE(...) __VA_ARGS__
 #define IF_SELINUX(...)
 #define IF_SELINUXENABLED(...)
+#define IF_SHELL_ASH(...)
+#define IF_FEATURE_IPV6(...)
+#define IF_NOT_FEATURE_IPV6(...) __VA_ARGS__
 
 #ifdef MAKE_SUID
 # define IF_CHOWN(...) __VA_ARGS__ "CONFIG_CHOWN"
@@ -24,6 +27,42 @@
 # define IF_ECHO(...) __VA_ARGS__ "CONFIG_ECHO"
 #else
 # define IF_ECHO(...) __VA_ARGS__
+#endif
+
+#ifdef MAKE_SUID
+# define IF_SHA1_SMALL(...) __VA_ARGS__ "CONFIG_SHA1_SMALL"
+#else
+# define IF_SHA1_SMALL(...) __VA_ARGS__
+#endif
+
+#ifdef MAKE_SUID
+# define IF_SHA3_SMALL(...) __VA_ARGS__ "CONFIG_SHA3_SMALL"
+#else
+# define IF_SHA3_SMALL(...) __VA_ARGS__
+#endif
+
+#ifdef MAKE_SUID
+# define IF_PRINTF(...) __VA_ARGS__ "CONFIG_PRINTF"
+#else
+# define IF_PRINTF(...) __VA_ARGS__
+#endif
+
+#ifdef MAKE_SUID
+# define IF_LS(...) __VA_ARGS__ "CONFIG_LS"
+#else
+# define IF_LS(...) __VA_ARGS__
+#endif
+
+#ifdef MAKE_SUID
+# define IF_SLEEP(...) __VA_ARGS__ "CONFIG_SLEEP"
+#else
+# define IF_SLEEP(...) __VA_ARGS__
+#endif
+
+#ifdef MAKE_SUID
+# define IF_SHELL_HUSH(...) __VA_ARGS__ "CONFIG_SHELL_HUSH"
+#else
+# define IF_SHELL_HUSH(...) __VA_ARGS__
 #endif
 
 #include "autoconf_inner.h"
