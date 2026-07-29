@@ -1,6 +1,7 @@
 const std = @import("std");
+const Build = std.Build;
 
-pub fn build(b: *std.Build) void {
+pub fn build(b: *Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
@@ -8,8 +9,9 @@ pub fn build(b: *std.Build) void {
     const headers = b.step("headers", "install generated headers");
 
     const h_wf = b.addWriteFiles();
-    _ = h_wf.addCopyFile(busybox_dep.path("include/libbb.h"), "zig_busybox/libbb.h");
-    _ = h_wf.addCopyFile(busybox_dep.path("include/busybox.h"), "zig_busybox/busybox.h");
+    const h_include = h_wf.getDirectory().path(b, "include");
+    _ = h_wf.addCopyFile(busybox_dep.path("include/libbb.h"), "include/zig_busybox/libbb.h");
+    _ = h_wf.addCopyFile(busybox_dep.path("include/busybox.h"), "include/zig_busybox/busybox.h");
     inline for (&.{
         "platform.h",
         "xatonum.h",
@@ -19,10 +21,22 @@ pub fn build(b: *std.Build) void {
         "applet_metadata.h",
         "unicode.h",
     }) |hf| {
-        _ = h_wf.addCopyFile(busybox_dep.path(b.fmt("include/{s}", .{hf})), hf);
+        const inc_p = b.fmt("include/{s}", .{hf});
+        _ = h_wf.addCopyFile(busybox_dep.path(inc_p), inc_p);
     }
-    _ = h_wf.addCopyDirectory(b.path("include"), "", .{});
+    _ = h_wf.addCopyDirectory(b.path("include"), "include", .{});
     // _ = h_wf.addCopyFile(busybox_dep.path("include/common_bufsiz.h"), "common_bufsiz.h");
+
+    const applets_h = TemplateFileContents.run(
+        b,
+        busybox_dep.path("include/applets.src.h"),
+        "applets.h",
+        .{
+            .INSERT = "",
+            // .INSERT = "#error WTF",
+        },
+    );
+    _ = h_wf.addCopyFile(applets_h, "include/applets.h");
 
     const autoconf_h = b.addConfigHeader(.{
         .style = .blank,
@@ -543,11 +557,11 @@ pub fn build(b: *std.Build) void {
         .CONFIG_SHA3_SMALL = 1,
         .CONFIG_PASSWORD_MINLEN = 6,
 
-        .CONFIG_BUSYBOX_EXEC_PATH = "/proc/self/exe",
         .ENABLE_BUSYBOX_EXEC_PATH = 1,
+        .CONFIG_BUSYBOX_EXEC_PATH = "/proc/self/exe",
 
-        .CONFIG_PID_FILE_PATH = "",
         .ENABLE_PID_FILE_PATH = 0,
+        .CONFIG_PID_FILE_PATH = "",
 
         .ENABLE_PASSWD = 1,
         .ENABLE_BASE32 = 1,
@@ -591,9 +605,11 @@ pub fn build(b: *std.Build) void {
         .file = busybox_dep.path("applets/applet_tables.c"),
     });
 
-    apptables.root_module.addIncludePath(h_wf.getDirectory());
+    apptables.root_module.addIncludePath(h_include);
     apptables.root_module.addIncludePath(autoconf_h.getOutputDir());
     const apptables_run = b.addRunArtifact(apptables);
+    _ = apptables_run.addOutputFileArg("include/applet_tables.h");
+    const apptables_inc = apptables_run.addOutputFileArg("include/NUM_APPLETS.h").dirname();
     headers.dependOn(&apptables_run.step);
 
     // const busybox = b.addModule("busybox", .{
@@ -612,8 +628,8 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     libbbmod.addIncludePath(autoconf_h.getOutputDir());
-    libbbmod.addIncludePath(h_wf.getDirectory());
-    // libbbmod.addIncludePath(busybox_dep.path("include"));
+    libbbmod.addIncludePath(h_include);
+    libbbmod.addIncludePath(apptables_inc);
 
     libbbmod.addCSourceFiles(.{
         .root = busybox_dep.path("libbb"),
@@ -777,8 +793,6 @@ pub fn build(b: *std.Build) void {
 
 const flags = .{
     // "-std=c99",
-    // "-include",
-    // "include/autoconf.h", // TODO: this is bad. find a better solution for this
     "-D_GNU_SOURCE",
     "-DNDEBUG",
     "-D_LARGEFILE_SOURCE",
@@ -811,4 +825,55 @@ const flags = .{
     "-fno-unwind-tables",
     "-fno-asynchronous-unwind-tables",
     "-fno-builtin-fprintf",
+};
+
+pub const TemplateFileContents = struct {
+    /// Replaces keys in a file like configheader, but accepts lazypaths to files as arguments
+    /// Keys for replacement have no particular syntax.
+    pub fn run(b: *Build, src: Build.LazyPath, basename: []const u8, args: anytype) Build.LazyPath {
+        const exe = b.addExecutable(.{
+            .name = "template_file_contents",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/template_file_contents.zig"),
+                .target = b.graph.host,
+            }),
+        });
+        const run_exe = b.addRunArtifact(exe);
+        run_exe.addFileArg(src);
+        const out = run_exe.addOutputFileArg(basename);
+        inline for (comptime std.meta.fieldNames(@TypeOf(args))) |field| {
+            const value = @field(args, field);
+            run_exe.addArg(field);
+            addArg(b, run_exe, value);
+        }
+        return out;
+    }
+
+    fn addArg(b: *Build, run_exe: *Build.Step.Run, value: anytype) void {
+        const V = @TypeOf(value);
+        const Vinfo = @typeInfo(V);
+        if (Vinfo == .optional) {
+            if (value) |v| {
+                addArg(b, run_exe, v);
+            } else {
+                run.addArg("b:");
+            }
+        } else if (V == Build.LazyPath) {
+            run_exe.addPrefixedFileArg("f:", value);
+        } else if (Vinfo == .pointer and
+            (@typeInfo(Vinfo.pointer.child) == .array or Vinfo.pointer.size == .slice))
+        {
+            run_exe.addArg(b.fmt("b:{s}", .{value}));
+        } else if (comptime std.mem.containsAtLeast(std.meta.Tag(std.builtin.Type), &.{
+            .int,
+            .float,
+            .comptime_int,
+            .comptime_float,
+        }, 1, &.{Vinfo})) {
+            run_exe.addArg(b.fmt("b:{d}", .{value}));
+        } else {
+            std.log.err("field: {s} {any}", .{ @typeName(V), value });
+            @panic("UNKNOWN FIELD");
+        }
+    }
 };
