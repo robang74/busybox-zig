@@ -28,12 +28,41 @@ pub fn build(b: *Build) void {
     _ = h_wf.addCopyDirectory(b.path("include"), "include", .{});
     // _ = h_wf.addCopyFile(busybox_dep.path("include/common_bufsiz.h"), "common_bufsiz.h");
 
+    const applet_h_gen = b.addExecutable(.{
+        .name = "gen_applets_h",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/gen_applets_h.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+        }),
+    });
+    const applet_h_run = b.addRunArtifact(applet_h_gen);
+    const applet_h_content = applet_h_run.addOutputFileArg("applet_part.h");
+    inline for (&.{
+        "archival",
+        "console-tools",
+        "coreutils",
+        "e2fsprogs",
+        "klibc-utils",
+        "loginutils",
+        "mailutils",
+        "miscutils",
+        "networking",
+        "selinux",
+        "shell",
+        "sysklogd",
+        "util-linux",
+        "procps",
+    }) |bbpath| {
+        applet_h_run.addDirectoryArg(busybox_dep.path(bbpath));
+    }
+
     const applets_h = TemplateFileContents.run(
         b,
         busybox_dep.path("include/applets.src.h"),
         "applets.h",
         .{
-            .INSERT = "", // TODO: insert applets here
+            .INSERT = applet_h_content, // TODO: insert applets here
             // .INSERT = "#error WTF",
         },
     );
