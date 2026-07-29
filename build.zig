@@ -20,6 +20,7 @@ pub fn build(b: *Build) void {
         "xregex.h",
         "applet_metadata.h",
         "unicode.h",
+        "bb_archive.h",
     }) |hf| {
         const inc_p = b.fmt("include/{s}", .{hf});
         _ = h_wf.addCopyFile(busybox_dep.path(inc_p), inc_p);
@@ -32,7 +33,7 @@ pub fn build(b: *Build) void {
         busybox_dep.path("include/applets.src.h"),
         "applets.h",
         .{
-            .INSERT = "",
+            .INSERT = "", // TODO: insert applets here
             // .INSERT = "#error WTF",
         },
     );
@@ -52,7 +53,7 @@ pub fn build(b: *Build) void {
         .ENABLE_DESKTOP = 0,
         .CONFIG_DESKTOP = 0,
         .ENABLE_SELINUX = 0,
-        .ENABLE_FEATURE_VERBOSE_USAGE = 0,
+        .ENABLE_FEATURE_VERBOSE_USAGE = 1,
         .ENABLE_FEATURE_COMPRESS_USAGE = 0,
         .ENABLE_FEATURE_DEVPTS = 0,
         .ENABLE_FEATURE_UTMP = 1,
@@ -564,7 +565,8 @@ pub fn build(b: *Build) void {
         .ENABLE_PID_FILE_PATH = 0,
         .CONFIG_PID_FILE_PATH = "",
 
-        .ENABLE_SHOW_USAGE = 0,
+        .ENABLE_ZCAT = 1,
+        .ENABLE_SHOW_USAGE = 1,
         .ENABLE_PASSWD = 1,
         .ENABLE_BASE32 = 1,
         .ENABLE_BUILD_LIBBUSYBOX = 0,
@@ -614,15 +616,25 @@ pub fn build(b: *Build) void {
     const apptables_inc = apptables_run.addOutputFileArg("include/NUM_APPLETS.h").dirname();
     headers.dependOn(&apptables_run.step);
 
-    // const busybox = b.addModule("busybox", .{
-    //     .target = target,
-    //     .optimize = optimize,
-    // });
-    // const exe = b.addExecutable(.{
-    //     .name = "busybox",
-    //     .root_module = busybox,
-    // });
-    // b.installArtifact(exe);
+    const busybox = b.addModule("busybox", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const exe = b.addExecutable(.{
+        .name = "busybox",
+        .root_module = busybox,
+    });
+    b.installArtifact(exe);
+
+    busybox.addIncludePath(h_include);
+    busybox.addIncludePath(autoconf_h.getOutputDir());
+    busybox.addCSourceFiles(.{
+        .root = busybox_dep.path("applets"),
+        .files = &.{
+            "applets.c",
+            // "usage.c",
+        },
+    });
 
     const libbbmod = b.addModule("libbb", .{
         .target = target,
@@ -779,18 +791,13 @@ pub fn build(b: *Build) void {
         .flags = &flags,
     });
 
-    // libbbmod.addCSourceFiles(.{
-    //     .root = busybox_dep.path("applets"),
-    //     .files = &.{"usage.c"},
-    //     .flags = &flags,
-    // });
     const libbb = b.addLibrary(.{
         .name = "bb",
         .root_module = libbbmod,
         .linkage = .static,
     });
     b.installArtifact(libbb);
-    // busybox.linkLibrary(libbb);
+    busybox.linkLibrary(libbb);
 }
 
 const flags = .{
