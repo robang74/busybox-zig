@@ -43,16 +43,23 @@ pub fn build(b: *Build) void {
         "console-tools",
         "coreutils",
         "e2fsprogs",
+        "editors",
+        "init",
+        "findutils",
         "klibc-utils",
         "loginutils",
         "mailutils",
         "miscutils",
+        "modutils",
         "networking",
+        "networking/udhcp",
+        "printutils",
+        "procps",
+        "runit",
         "selinux",
         "shell",
         "sysklogd",
         "util-linux",
-        "procps",
     }) |bbpath| {
         applet_h_run.addDirectoryArg(busybox_dep.path(bbpath));
     }
@@ -66,6 +73,7 @@ pub fn build(b: *Build) void {
             // .INSERT = "#error WTF",
         },
     );
+    headers.dependOn(&b.addInstallHeaderFile(applets_h, "applets.h").step);
     _ = h_wf.addCopyFile(applets_h, "include/applets.h");
 
     const autoconf_h = b.addConfigHeader(.{
