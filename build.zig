@@ -4,13 +4,16 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
+    const headers = b.step("headers", "install generated headers");
+
     const autoconf_h = b.addConfigHeader(.{
         .style = .blank,
-        .include_path = "autoconf.h",
+        .include_path = "autoconf_inner.h",
     }, .{
         .ENABLE_EXTRA_COMPAT = 1,
         .ENABLE_DESKTOP = 0,
         .CONFIG_DESKTOP = 0,
+        .ENABLE_SELINUX = 0,
         .ENABLE_FEATURE_VERBOSE_USAGE = 0,
         .ENABLE_FEATURE_COMPRESS_USAGE = 0,
         .ENABLE_FEATURE_DEVPTS = 0,
@@ -498,6 +501,8 @@ pub fn build(b: *std.Build) void {
         .ENABLE_PMAP = 0,
     });
 
+    headers.dependOn(&b.addInstallHeaderFile(autoconf_h.getOutputFile(), "autoconf_inner.h").step);
+
     const busybox = b.addModule("busybox", .{
         .target = target,
         .optimize = optimize,
@@ -519,15 +524,39 @@ pub fn build(b: *std.Build) void {
         .root_module = libbbmod,
         .linkage = .static,
     });
-    libbbmod.addCSourceFiles(.{
-        .root = busybox_dep.path("libbb"),
-        .files = &.{"appletlib.c"},
-    });
-    libbbmod.addCSourceFiles(.{
-        .root = busybox_dep.path("applets"),
-        .files = &.{"usage.c"},
-    });
+    libbbmod.addIncludePath(b.path("include"));
     libbbmod.addIncludePath(autoconf_h.getOutputDir());
     libbbmod.addIncludePath(busybox_dep.path("include"));
+
+    libbbmod.addCSourceFiles(.{
+        .root = busybox_dep.path("libbb"),
+        .files = &.{
+            "appletlib.c",
+            "xatonum.c",
+            "xconnect.c",
+            "xfuncs.c",
+            "xgetcwd.c",
+            "xreadlink.c",
+            "xregcomp.c",
+            "xatonum_template.c",
+            "xfunc_die.c",
+            "xfuncs_printf.c",
+            "xgethostbyname.c",
+            "xrealloc_vector.c",
+        },
+        .flags = &flags,
+    });
+
+    // libbbmod.addCSourceFiles(.{
+    //     .root = busybox_dep.path("applets"),
+    //     .files = &.{"usage.c"},
+    //     .flags = &flags,
+    // });
     busybox.linkLibrary(libbb);
 }
+
+const flags = .{
+    // "-std=c99",
+    "-include",
+    "include/autoconf.h", // TODO: find a better solution for this
+};
