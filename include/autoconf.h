@@ -10,6 +10,13 @@
 #define IF_SHELL_ASH(...)
 #define IF_FEATURE_IPV6(...)
 #define IF_NOT_FEATURE_IPV6(...) __VA_ARGS__
+#define IF_DESKTOP(...)
+#define IF_FEATURE_TIMEZONE(...)
+#define IF_NOT_FEATURE_TIMEZONE(...) __VA_ARGS__
+#define IF_FEATURE_MTAB_SUPPORT(...)
+#define IF_NOT_FEATURE_MTAB_SUPPORT(...) __VA_ARGS__
+#define IF_FEATURE_CP_REFLINK(...)
+#define IF_NOT_FEATURE_CP_REFLINK(...) __VA_ARGS__
 
 #ifdef MAKE_SUID
 # define IF_CHOWN(...) __VA_ARGS__ "CONFIG_CHOWN"
@@ -63,6 +70,12 @@
 # define IF_SHELL_HUSH(...) __VA_ARGS__ "CONFIG_SHELL_HUSH"
 #else
 # define IF_SHELL_HUSH(...) __VA_ARGS__
+#endif
+
+#ifdef MAKE_SUID
+# define IF_FEATURE_MOUNT_LOOP_CREATE(...) __VA_ARGS__ "CONFIG_FEATURE_MOUNT_LOOP_CREATE"
+#else
+# define IF_FEATURE_MOUNT_LOOP_CREATE(...) __VA_ARGS__
 #endif
 
 #include "autoconf_inner.h"

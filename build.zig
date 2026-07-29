@@ -4,12 +4,18 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
+    const busybox_dep = b.dependency("busybox", .{});
     const headers = b.step("headers", "install generated headers");
 
     const autoconf_h = b.addConfigHeader(.{
         .style = .blank,
         .include_path = "autoconf_inner.h",
     }, .{
+        .AUTOCONF_TIMESTAMP = "2026-07-29 09:10:04 CEST",
+
+        .ENABLE_ADDUSER = 1,
+        .ENABLE_ADDGROUP = 0,
+        .ENABLE_CHPASSWD = 0,
         .ENABLE_EXTRA_COMPAT = 1,
         .ENABLE_DESKTOP = 0,
         .CONFIG_DESKTOP = 0,
@@ -17,7 +23,7 @@ pub fn build(b: *std.Build) void {
         .ENABLE_FEATURE_VERBOSE_USAGE = 0,
         .ENABLE_FEATURE_COMPRESS_USAGE = 0,
         .ENABLE_FEATURE_DEVPTS = 0,
-        .ENABLE_FEATURE_UTMP = 0,
+        .ENABLE_FEATURE_UTMP = 1,
         .ENABLE_FEATURE_WTMP = 0,
         .ENABLE_FEATURE_PIDFILE = 0,
         .ENABLE_FEATURE_SHOW_SCRIPT = 0,
@@ -518,6 +524,15 @@ pub fn build(b: *std.Build) void {
         .CONFIG_MD5_SMALL = 1,
         .CONFIG_SHA1_SMALL = 3,
         .CONFIG_SHA3_SMALL = 1,
+        .CONFIG_PASSWORD_MINLEN = 6,
+
+        .CONFIG_BUSYBOX_EXEC_PATH = "/proc/self/exe",
+        .ENABLE_BUSYBOX_EXEC_PATH = 1,
+
+        .CONFIG_PID_FILE_PATH = "",
+        .ENABLE_PID_FILE_PATH = 0,
+
+        .ENABLE_PASSWD = 1,
         .ENABLE_BASE32 = 1,
         .ENABLE_BUILD_LIBBUSYBOX = 0,
         .ENABLE_IFPLUGD = 0,
@@ -547,6 +562,23 @@ pub fn build(b: *std.Build) void {
 
     headers.dependOn(&b.addInstallHeaderFile(autoconf_h.getOutputFile(), "autoconf_inner.h").step);
 
+    const apptables = b.addExecutable(.{
+        .name = "applet_tables",
+        .root_module = b.createModule(.{
+            .target = b.graph.host,
+            .optimize = optimize,
+            .link_libc = true,
+        }),
+    });
+    apptables.root_module.addCSourceFile(.{
+        .file = busybox_dep.path("applets/applet_tables.c"),
+    });
+
+    apptables.root_module.addIncludePath(b.path("include"));
+    apptables.root_module.addIncludePath(autoconf_h.getOutputDir());
+    const apptables_run = b.addRunArtifact(apptables);
+    headers.dependOn(&apptables_run.step);
+
     // const busybox = b.addModule("busybox", .{
     //     .target = target,
     //     .optimize = optimize,
@@ -556,8 +588,6 @@ pub fn build(b: *std.Build) void {
     //     .root_module = busybox,
     // });
     // b.installArtifact(exe);
-
-    const busybox_dep = b.dependency("busybox", .{});
 
     const libbbmod = b.addModule("libbb", .{
         .target = target,
@@ -758,7 +788,6 @@ const flags = .{
     "-ffunction-sections",
     "-fdata-sections",
     "-funsigned-char",
-    "-static-libgcc",
     "-falign-functions=1",
     "-falign-loops=1",
     "-fno-unwind-tables",
