@@ -20,4 +20,10 @@
 # define IF_HAVE_DOT_CONFIG(...) __VA_ARGS__
 #endif
 
+#ifdef MAKE_SUID
+# define IF_ECHO(...) __VA_ARGS__ "CONFIG_ECHO"
+#else
+# define IF_ECHO(...) __VA_ARGS__
+#endif
+
 #include "autoconf_inner.h"
