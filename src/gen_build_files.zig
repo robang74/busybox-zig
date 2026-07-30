@@ -88,19 +88,3 @@ pub fn main(init: std.process.Init) !void {
     try autoconf_if.flush();
     try config_src.flush();
 }
-
-pub const Config = struct {
-    options: []const Option,
-
-    pub const Option = struct {
-        name: []const u8,
-        type: OptType,
-    };
-
-    pub const OptType = enum {
-        TRISTATE,
-        STRING,
-        HEX,
-        INT,
-    };
-};

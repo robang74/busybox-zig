@@ -6,6 +6,10 @@ pub fn build(b: *Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     const busybox_dep = b.dependency("busybox", .{});
+    const update_src = b.step("update-src", "update generated sources from dependency");
+    const update_src_step = b.addUpdateSourceFiles();
+    update_src.dependOn(&update_src_step.step);
+
     const headers = b.step("headers", "install generated headers");
 
     const h_wf = b.addWriteFiles();
@@ -78,8 +82,9 @@ pub fn build(b: *Build) void {
             // .INSERT = "#error WTF",
         },
     );
+    update_src_step.addCopyFileToSource(applets_h, "include/applets.h");
+
     headers.dependOn(&b.addInstallHeaderFile(applets_h, "applets.h").step);
-    _ = h_wf.addCopyFile(applets_h, "include/applets.h");
     headers.dependOn(&b.addInstallHeaderFile(config_src, "Config.src").step);
 
     const autoconf_inner_h = b.addConfigHeader(.{
