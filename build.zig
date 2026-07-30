@@ -38,6 +38,7 @@ pub fn build(b: *Build) void {
     const applet_h_run = b.addRunArtifact(applet_h_gen);
     const applet_h_insert = applet_h_run.addOutputFileArg("applet_insert.h");
     const autoconf_if = applet_h_run.addOutputFileArg("autoconf_if.h");
+    const config_src = applet_h_run.addOutputFileArg("Config.src");
     applet_h_run.addDirectoryArg(busybox_dep.path(""));
     inline for (&.{
         "archival",
@@ -79,8 +80,9 @@ pub fn build(b: *Build) void {
     );
     headers.dependOn(&b.addInstallHeaderFile(applets_h, "applets.h").step);
     _ = h_wf.addCopyFile(applets_h, "include/applets.h");
+    headers.dependOn(&b.addInstallHeaderFile(config_src, "Config.src").step);
 
-    const autoconf_h = b.addConfigHeader(.{
+    const autoconf_inner_h = b.addConfigHeader(.{
         .style = .blank,
         .include_path = "autoconf_inner.h",
     }, .{
@@ -636,7 +638,7 @@ pub fn build(b: *Build) void {
         .ENABLE_XXD = 1,
     });
 
-    headers.dependOn(&b.addInstallHeaderFile(autoconf_h.getOutputFile(), "autoconf_inner.h").step);
+    headers.dependOn(&b.addInstallHeaderFile(autoconf_inner_h.getOutputFile(), "autoconf_inner.h").step);
 
     const apptables = b.addExecutable(.{
         .name = "applet_tables",
@@ -651,7 +653,7 @@ pub fn build(b: *Build) void {
     });
 
     apptables.root_module.addIncludePath(h_include);
-    apptables.root_module.addIncludePath(autoconf_h.getOutputDir());
+    apptables.root_module.addIncludePath(autoconf_inner_h.getOutputDir());
     const apptables_run = b.addRunArtifact(apptables);
     _ = apptables_run.addOutputFileArg("include/applet_tables.h");
     const apptables_inc = apptables_run.addOutputFileArg("include/NUM_APPLETS.h").dirname();
@@ -667,7 +669,7 @@ pub fn build(b: *Build) void {
     b.installArtifact(exe);
 
     busybox.addIncludePath(h_include);
-    busybox.addIncludePath(autoconf_h.getOutputDir());
+    busybox.addIncludePath(autoconf_inner_h.getOutputDir());
     busybox.addCSourceFiles(.{
         .root = busybox_dep.path("applets"),
         .files = &.{
@@ -681,7 +683,7 @@ pub fn build(b: *Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-    libbbmod.addIncludePath(autoconf_h.getOutputDir());
+    libbbmod.addIncludePath(autoconf_inner_h.getOutputDir());
     libbbmod.addIncludePath(h_include);
     libbbmod.addIncludePath(apptables_inc);
 

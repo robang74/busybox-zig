@@ -20,8 +20,9 @@ pub fn main(init: std.process.Init) !void {
 
     const applets_h_path = args[1];
     const autoconf_if_path = args[2];
-    const input_base = args[3];
-    const inpaths = args[4..];
+    const config_src_path = args[3];
+    const input_base = args[4];
+    const inpaths = args[5..];
 
     const applets_h_fd = try cwd.createFile(io, applets_h_path, .{});
     defer applets_h_fd.close(io);
@@ -35,12 +36,16 @@ pub fn main(init: std.process.Init) !void {
     var autoconf_if_w = autoconf_if_fd.writer(io, &autoconf_if_buf);
     const autoconf_if = &autoconf_if_w.interface;
 
-    var total_count_files: usize = 0;
+    const config_src_fd = try cwd.createFile(io, config_src_path, .{});
+    defer config_src_fd.close(io);
+    var config_src_buf: [4096]u8 = undefined;
+    var config_src_w = config_src_fd.writer(io, &config_src_buf);
+    const config_src = &config_src_w.interface;
+
     for (inpaths) |inp| {
         const indir = try cwd.openDir(io, inp, .{ .iterate = true });
         defer indir.close(io);
         var dir_iter = indir.iterate();
-        var dir_count_files: usize = 0;
         const input_dir_stripped = if (std.mem.startsWith(u8, inp, input_base))
             inp[input_base.len + std.fs.path.sep_str.len ..]
         else
@@ -50,14 +55,8 @@ pub fn main(init: std.process.Init) !void {
             const inf = try indir.readFileAlloc(io, entry.name, gpa, .unlimited);
             defer gpa.free(inf);
             var iter = std.mem.splitAny(u8, inf, "\n\r");
-            var file_counted: bool = false;
             while (iter.next()) |line| {
                 if (std.mem.startsWith(u8, line, "//applet:")) {
-                    if (!file_counted) {
-                        file_counted = true;
-                        dir_count_files += 1;
-                        total_count_files += 1;
-                    }
                     try applets_h.print("/* {s}/{s} */\n", .{ input_dir_stripped, entry.name });
                     try applets_h.print("{s}\n", .{line["//applet:".len..]});
 
@@ -73,11 +72,29 @@ pub fn main(init: std.process.Init) !void {
                         }
                     }
                 }
+                if (std.mem.startsWith(u8, line, "//config:")) {
+                    try config_src.print("{s}\n", .{line["//config:".len..]});
+                }
             }
         }
-        try applets_h.print("/* {s} files: {d} */\n", .{ input_dir_stripped, dir_count_files });
     }
-    try applets_h.print("/* total files: {d} */\n", .{total_count_files});
     try applets_h.flush();
     try autoconf_if.flush();
+    try config_src.flush();
 }
+
+pub const Config = struct {
+    options: []const Option,
+
+    pub const Option = struct {
+        name: []const u8,
+        type: OptType,
+    };
+
+    pub const OptType = enum {
+        TRISTATE,
+        STRING,
+        HEX,
+        INT,
+    };
+};
