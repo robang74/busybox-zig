@@ -51,6 +51,8 @@ pub fn main(init: std.process.Init) !void {
         else
             inp;
         while (try dir_iter.next(io)) |entry| {
+            var first_config_line_in_file: bool = true;
+
             if (!std.mem.endsWith(u8, entry.name, ".c")) continue;
             const inf = try indir.readFileAlloc(io, entry.name, gpa, .unlimited);
             defer gpa.free(inf);
@@ -73,6 +75,10 @@ pub fn main(init: std.process.Init) !void {
                     }
                 }
                 if (std.mem.startsWith(u8, line, "//config:")) {
+                    if (first_config_line_in_file) {
+                        try config_src.print("\n# {s}/{s} \n", .{ input_dir_stripped, entry.name });
+                        first_config_line_in_file = false;
+                    }
                     try config_src.print("{s}\n", .{line["//config:".len..]});
                 }
             }
