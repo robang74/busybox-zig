@@ -41,7 +41,7 @@ pub fn main(init: std.process.Init) !void {
         defer indir.close(io);
         var dir_iter = indir.iterate();
         var dir_count_files: usize = 0;
-        const input_stripped = if (std.mem.startsWith(u8, inp, input_base))
+        const input_dir_stripped = if (std.mem.startsWith(u8, inp, input_base))
             inp[input_base.len + std.fs.path.sep_str.len ..]
         else
             inp;
@@ -58,23 +58,24 @@ pub fn main(init: std.process.Init) !void {
                         dir_count_files += 1;
                         total_count_files += 1;
                     }
-                    try applets_h.print("/* {s}/{s} */\n", .{ input_stripped, entry.name });
+                    try applets_h.print("/* {s}/{s} */\n", .{ input_dir_stripped, entry.name });
                     try applets_h.print("{s}\n", .{line["//applet:".len..]});
 
                     if (std.mem.startsWith(u8, line, "//applet:IF_")) {
                         const line_slice = line["//applet:IF_".len..];
                         if (std.mem.find(u8, line_slice, "(")) |ls_pos| {
-                            try autoconf_if.print("/* {s}/{s} */\n", .{ input_stripped, entry.name });
+                            const symbol_name = line_slice[0..ls_pos];
+                            try autoconf_if.print("/* {s}/{s} {s} */\n", .{ input_dir_stripped, entry.name, symbol_name });
                             try autoconf_if.print(
                                 "#define IF_{s}(...)\n#define IF_NOT_{s}(...) __VA_ARGS__\n",
-                                .{ line_slice[0..ls_pos], line_slice[0..ls_pos] },
+                                .{ symbol_name, symbol_name },
                             );
                         }
                     }
                 }
             }
         }
-        try applets_h.print("/* {s} files: {d} */\n", .{ input_stripped, dir_count_files });
+        try applets_h.print("/* {s} files: {d} */\n", .{ input_dir_stripped, dir_count_files });
     }
     try applets_h.print("/* total files: {d} */\n", .{total_count_files});
     try applets_h.flush();

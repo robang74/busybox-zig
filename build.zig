@@ -64,7 +64,6 @@ pub fn build(b: *Build) void {
         "shell",
         "sysklogd",
         "util-linux",
-        "util-linux/volume_id",
     }) |bbpath| {
         applet_h_run.addDirectoryArg(busybox_dep.path(bbpath));
     }
