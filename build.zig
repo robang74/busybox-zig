@@ -29,15 +29,18 @@ pub fn build(b: *Build) void {
     // _ = h_wf.addCopyFile(busybox_dep.path("include/common_bufsiz.h"), "common_bufsiz.h");
 
     const applet_h_gen = b.addExecutable(.{
-        .name = "gen_applets_h",
+        .name = "gen_builds_files",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("src/gen_applets_h.zig"),
+            .root_source_file = b.path("src/gen_build_files.zig"),
             .target = b.graph.host,
             .optimize = optimize,
         }),
     });
     const applet_h_run = b.addRunArtifact(applet_h_gen);
     const applet_h_content = applet_h_run.addOutputFileArg("applet_part.h");
+    const autoconf_if = applet_h_run.addOutputFileArg("autoconf_if.h");
+    _ = h_wf.addCopyFile(autoconf_if, "include/autoconf_if.h");
+    applet_h_run.addDirectoryArg(busybox_dep.path(""));
     inline for (&.{
         "archival",
         "console-tools",
@@ -60,6 +63,7 @@ pub fn build(b: *Build) void {
         "shell",
         "sysklogd",
         "util-linux",
+        "util-linux/volume_id",
     }) |bbpath| {
         applet_h_run.addDirectoryArg(busybox_dep.path(bbpath));
     }
