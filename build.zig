@@ -26,7 +26,6 @@ pub fn build(b: *Build) void {
         _ = h_wf.addCopyFile(busybox_dep.path(inc_p), inc_p);
     }
     _ = h_wf.addCopyDirectory(b.path("include"), "include", .{});
-    // _ = h_wf.addCopyFile(busybox_dep.path("include/common_bufsiz.h"), "common_bufsiz.h");
 
     const applet_h_gen = b.addExecutable(.{
         .name = "gen_builds_files",
@@ -37,7 +36,7 @@ pub fn build(b: *Build) void {
         }),
     });
     const applet_h_run = b.addRunArtifact(applet_h_gen);
-    const applet_h_content = applet_h_run.addOutputFileArg("applet_part.h");
+    const applet_h_insert = applet_h_run.addOutputFileArg("applet_insert.h");
     const autoconf_if = applet_h_run.addOutputFileArg("autoconf_if.h");
     applet_h_run.addDirectoryArg(busybox_dep.path(""));
     inline for (&.{
@@ -74,7 +73,7 @@ pub fn build(b: *Build) void {
         busybox_dep.path("include/applets.src.h"),
         "applets.h",
         .{
-            .INSERT = applet_h_content, // TODO: insert applets here
+            .INSERT = applet_h_insert, // TODO: insert applets here
             // .INSERT = "#error WTF",
         },
     );
@@ -656,7 +655,6 @@ pub fn build(b: *Build) void {
     const apptables_run = b.addRunArtifact(apptables);
     _ = apptables_run.addOutputFileArg("include/applet_tables.h");
     const apptables_inc = apptables_run.addOutputFileArg("include/NUM_APPLETS.h").dirname();
-    headers.dependOn(&apptables_run.step);
 
     const busybox = b.addModule("busybox", .{
         .target = target,
