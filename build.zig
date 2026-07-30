@@ -78,8 +78,7 @@ pub fn build(b: *Build) void {
         busybox_dep.path("include/applets.src.h"),
         "applets.h",
         .{
-            .INSERT = applet_h_insert, // TODO: insert applets here
-            // .INSERT = "#error WTF",
+            .INSERT = applet_h_insert,
         },
     );
     update_src_step.addCopyFileToSource(applets_h, "include/applets.h");
@@ -646,7 +645,10 @@ pub fn build(b: *Build) void {
         .ENABLE_XXD = 1,
     });
 
-    headers.dependOn(&b.addInstallHeaderFile(autoconf_inner_h.getOutputFile(), "autoconf_inner.h").step);
+    headers.dependOn(&b.addInstallHeaderFile(
+        autoconf_inner_h.getOutputFile(),
+        "autoconf_inner.h",
+    ).step);
 
     const apptables = b.addExecutable(.{
         .name = "applet_tables",
@@ -663,8 +665,18 @@ pub fn build(b: *Build) void {
     apptables.root_module.addIncludePath(h_include);
     apptables.root_module.addIncludePath(autoconf_inner_h.getOutputDir());
     const apptables_run = b.addRunArtifact(apptables);
-    _ = apptables_run.addOutputFileArg("include/applet_tables.h");
-    const apptables_inc = apptables_run.addOutputFileArg("include/NUM_APPLETS.h").dirname();
+    const applet_tables = apptables_run.addOutputFileArg("include/applet_tables.h");
+
+    headers.dependOn(&b.addInstallHeaderFile(
+        applet_tables,
+        "applet_tables.h",
+    ).step);
+
+    const num_applets = apptables_run.addOutputFileArg("include/NUM_APPLETS.h");
+    headers.dependOn(&b.addInstallHeaderFile(
+        num_applets,
+        "num_applets.h",
+    ).step);
 
     const busybox = b.addModule("busybox", .{
         .target = target,
@@ -693,7 +705,7 @@ pub fn build(b: *Build) void {
     });
     libbbmod.addIncludePath(autoconf_inner_h.getOutputDir());
     libbbmod.addIncludePath(h_include);
-    libbbmod.addIncludePath(apptables_inc);
+    libbbmod.addIncludePath(num_applets.dirname());
 
     libbbmod.addCSourceFiles(.{
         .root = busybox_dep.path("libbb"),

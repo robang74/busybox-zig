@@ -1,4 +1,5 @@
 const std = @import("std");
+const KConfig = @import("KConfig.zig");
 
 const usage =
     \\usage: gen_applet_sh <output_filepath> <input_base_path> [<input> <value>]
@@ -35,6 +36,13 @@ pub fn main(init: std.process.Init) !void {
     var autoconf_if_buf: [4096]u8 = undefined;
     var autoconf_if_w = autoconf_if_fd.writer(io, &autoconf_if_buf);
     const autoconf_if = &autoconf_if_w.interface;
+
+    var config_buf: [4096]u8 = undefined;
+    var config: KConfig.Wip = .{
+        .buffer = &config_buf,
+        .options = .empty,
+        .pos = 0,
+    };
 
     const config_src_fd = try cwd.createFile(io, config_src_path, .{});
     defer config_src_fd.close(io);
@@ -79,7 +87,9 @@ pub fn main(init: std.process.Init) !void {
                         try config_src.print("\n# {s}/{s} \n", .{ input_dir_stripped, entry.name });
                         first_config_line_in_file = false;
                     }
-                    try config_src.print("{s}\n", .{line["//config:".len..]});
+                    const config_line = line["//config:".len..];
+                    try config_src.print("{s}\n", .{config_line});
+                    try config.feedstr(config_line);
                 }
             }
         }
