@@ -79,4 +79,5 @@ pub fn main(init: std.process.Init) !void {
     }
     try applets_h.print("/* total files: {d} */\n", .{total_count_files});
     try applets_h.flush();
+    try autoconf_if.flush();
 }
