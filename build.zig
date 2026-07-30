@@ -39,8 +39,6 @@ pub fn build(b: *Build) void {
     const applet_h_run = b.addRunArtifact(applet_h_gen);
     const applet_h_content = applet_h_run.addOutputFileArg("applet_part.h");
     const autoconf_if = applet_h_run.addOutputFileArg("autoconf_if.h");
-    _ = h_wf.addCopyFile(autoconf_if, "include/autoconf_if.h");
-    headers.dependOn(&b.addInstallHeaderFile(autoconf_if, "autoconf_if.h").step);
     applet_h_run.addDirectoryArg(busybox_dep.path(""));
     inline for (&.{
         "archival",
@@ -67,6 +65,9 @@ pub fn build(b: *Build) void {
     }) |bbpath| {
         applet_h_run.addDirectoryArg(busybox_dep.path(bbpath));
     }
+
+    _ = h_wf.addCopyFile(autoconf_if, "include/autoconf_if.h");
+    headers.dependOn(&b.addInstallHeaderFile(autoconf_if, "autoconf_if.h").step);
 
     const applets_h = TemplateFileContents.run(
         b,
