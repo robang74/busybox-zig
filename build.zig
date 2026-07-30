@@ -88,6 +88,9 @@ pub fn build(b: *Build) void {
     }, .{
         .AUTOCONF_TIMESTAMP = "2026-07-29 09:10:04 CEST",
 
+        .ENABLE_ECHO = 1,
+        .ENABLE_TRUE = 1,
+        .ENABLE_FALSE = 1,
         .ENABLE_ADDUSER = 1,
         .ENABLE_ADDGROUP = 0,
         .ENABLE_BUSYBOX = 1,
