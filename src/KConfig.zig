@@ -31,13 +31,17 @@ pub const Wip = struct {
     options: std.ArrayList(Option),
     buffer: []u8,
     pos: usize,
+    state: enum { init } = .init,
 
     pub fn feedstr(self: *Wip, bytes: []const u8) !void {
         if (self.pos + bytes.len > self.buffer.len) return error.CannotHandle;
         @memcpy(self.buffer[self.pos .. self.pos + bytes.len], bytes);
         self.pos += bytes.len;
         const slice = self.buffer[0..self.pos];
-        _ = slice;
+        var split = std.mem.splitAny(u8, slice, "\r\n");
+        while (split.next()) |line| {
+            _ = line;
+        }
         self.pos = 0;
     }
 
