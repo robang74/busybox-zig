@@ -65,7 +65,8 @@ pub fn main(init: std.process.Init) !void {
 
             try config_src.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, "Config.src" });
             if (std.mem.find(u8, inf, "\nINSERT\n")) |pos| {
-                try config_src.print("{s}\n", .{inf[0..pos]});
+                try config_src.print("{s}", .{inf[0 .. pos + 1]});
+                try config.feedstr(inf[0 .. pos + 1]);
                 config_suffix = inf[pos + "\nINSERT\n".len ..];
             }
             break :cf_src;
@@ -109,9 +110,18 @@ pub fn main(init: std.process.Init) !void {
         }
 
         if (config_suffix) |suffix| {
-            try config_src.print("{s}\n", .{suffix});
+            try config_src.print("{s}", .{suffix});
+            try config.feedstr(suffix);
         }
     }
+    std.log.info("config:\n{f}", .{struct {
+        cfg: KConfig,
+        pub fn format(self: @This(), w: *std.Io.Writer) !void {
+            try std.zon.stringify.serialize(self.cfg, .{}, w);
+        }
+    }{
+        .cfg = config.config(),
+    }});
     try applets_h.flush();
     try autoconf_if.flush();
     try config_src.flush();

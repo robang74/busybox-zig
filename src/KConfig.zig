@@ -12,9 +12,18 @@ pub const Option = struct {
     prompt: ?[]const u8,
     depdendencies: []const Dependency,
     help: []const u8,
+
+    pub const init: Option = .{
+        .name = "",
+        .prompt = null,
+        .depdendencies = &.{},
+        .help = "",
+        .type = .UNKNOWN,
+    };
 };
 
 pub const OptType = enum {
+    UNKNOWN,
     BOOL,
     TRISTATE,
     STRING,
@@ -33,21 +42,16 @@ pub const Menu = struct {
 pub const Wip = struct {
     gpa: std.mem.Allocator,
     options: std.ArrayList(Option),
+    option: Option = .init,
     state: enum {
         init,
         config,
         help,
+        choice,
     } = .init,
 
     pub fn feedstr(self: *Wip, bytes: []const u8) !void {
         var split = std.mem.splitAny(u8, bytes, "\r\n");
-        var option: Option = .{
-            .name = "",
-            .prompt = null,
-            .depdendencies = &.{},
-            .help = "",
-            .type = undefined,
-        };
         var help: std.ArrayList(u8) = .empty;
 
         line: while (split.next()) |line| {
@@ -61,33 +65,47 @@ pub const Wip = struct {
             }
             if (std.mem.startsWith(u8, line, "config ")) {
                 if (self.state == .help) {
-                    option.help = try help.toOwnedSlice(self.gpa);
+                    self.option.help = try help.toOwnedSlice(self.gpa);
                     help = .empty;
                 }
 
                 if (self.state == .config or self.state == .help) {
-                    try self.options.append(self.gpa, option);
+                    if (self.option.type == .UNKNOWN) {
+                        std.log.err("error type not known:\"{f}\"", .{std.zig.fmtString(line)});
+                        return error.TypeNotKnown;
+                    }
+                    try self.options.append(self.gpa, self.option);
+                    self.option = .init;
                 }
 
-                option.name = line["config ".len..];
+                self.option.name = try self.gpa.dupe(u8, line["config ".len..]);
                 self.state = .config;
                 continue :line;
             }
             inline for (&.{
-                "bool",
-                "int",
-                "string",
+                .{ "bool", OptType.BOOL },
+                .{ "int", OptType.INT },
+                .{ "string", OptType.STRING },
             }) |typet| {
-                const prefix = "\t" ++ typet ++ " \"";
+                const prefix = "\t" ++ typet[0] ++ " ";
                 if (std.mem.startsWith(u8, line, prefix)) {
                     const rest = line[prefix.len..];
-                    if (std.mem.find(u8, rest, "\"")) |endpos| {
-                        option.type = .BOOL;
-                        option.prompt = rest[0..endpos];
-                        std.log.info("option: {s} {} {s}", .{ option.name, option.type, option.prompt.? });
-                        continue :line;
+                    if (std.mem.find(u8, rest, "\"")) |startpos| {
+                        if (std.mem.find(u8, rest[startpos + 1 ..], "\"")) |endpos| {
+                            self.option.type = typet[1];
+                            self.option.prompt = try self.gpa.dupe(u8, rest[startpos + 1 .. endpos + 1]);
+                            std.log.info("option: {s} {} {s}", .{
+                                self.option.name,
+                                self.option.type,
+                                self.option.prompt.?,
+                            });
+                            continue :line;
+                        } else {
+                            return error.Malformed;
+                        }
                     } else {
-                        return error.Malformed;
+                        self.option.type = typet[1];
+                        continue :line;
                     }
                 }
             }
@@ -99,6 +117,13 @@ pub const Wip = struct {
                 self.state = .help;
                 continue :line;
             }
+            if (self.state == .help) {
+                const trimmed_line = std.mem.trim(u8, line, &std.ascii.whitespace);
+                try help.appendSlice(self.gpa, trimmed_line);
+                try help.append(self.gpa, '\n');
+                continue :line;
+            }
+
             if (std.mem.startsWith(u8, line, "\tdepends on ")) {
                 std.log.err("TODO: depends on:\"{f}\"", .{std.zig.fmtString(line)});
                 continue :line;
@@ -123,10 +148,24 @@ pub const Wip = struct {
                 std.log.err("TODO: endchoice:\"{f}\"", .{std.zig.fmtString(line)});
                 continue :line;
             }
-            if (self.state == .help) {
-                const trimmed_line = std.mem.trim(u8, line, &std.ascii.whitespace);
-                try help.appendSlice(self.gpa, trimmed_line);
-                try help.append(self.gpa, '\n');
+            if (std.mem.startsWith(u8, line, "menu")) {
+                std.log.err("TODO: menu:\"{f}\"", .{std.zig.fmtString(line)});
+                continue :line;
+            }
+            if (std.mem.startsWith(u8, line, "endmenu")) {
+                std.log.err("TODO: endmenu:\"{f}\"", .{std.zig.fmtString(line)});
+                continue :line;
+            }
+            if (std.mem.startsWith(u8, line, "source")) {
+                std.log.err("TODO: source:\"{f}\"", .{std.zig.fmtString(line)});
+                continue :line;
+            }
+            if (std.mem.startsWith(u8, line, "choice")) {
+                self.state = .choice;
+                std.log.err("TODO: choice:\"{f}\"", .{std.zig.fmtString(line)});
+                continue :line;
+            }
+            if (self.state == .choice) {
                 continue :line;
             }
 
@@ -138,6 +177,7 @@ pub const Wip = struct {
     pub fn config(self: Wip) KConfig {
         return .{
             .options = self.options.items,
+            .menues = &.{},
         };
     }
 };
