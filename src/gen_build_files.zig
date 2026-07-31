@@ -54,6 +54,15 @@ pub fn main(init: std.process.Init) !void {
         .gpa = arena,
     };
 
+    {
+        const basedir = try cwd.openDir(io, input_base, .{});
+        defer basedir.close(io);
+        const inf = try basedir.readFileAlloc(io, "Config.in", arena, .unlimited);
+        try kconfig_in.print("\n# file: {s} \n", .{"Config.in"});
+        try kconfig_in.writeAll(inf);
+        try config.feedstr(inf);
+    }
+
     for (inpaths) |inp| {
         const indir = try cwd.openDir(io, inp, .{ .iterate = true });
         defer indir.close(io);
@@ -74,6 +83,9 @@ pub fn main(init: std.process.Init) !void {
                 try kconfig_in.print("{s}", .{inf[0 .. pos + 1]});
                 try config.feedstr(inf[0 .. pos + 1]);
                 config_suffix = inf[pos + "\nINSERT\n".len ..];
+            } else {
+                try kconfig_in.writeAll(inf);
+                try config.feedstr(inf);
             }
             break :cf_src;
         }

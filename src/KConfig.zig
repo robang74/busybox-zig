@@ -89,11 +89,17 @@ pub const Wip = struct {
         var split = std.mem.splitAny(u8, bytes, "\r\n");
 
         line: while (split.next()) |line| {
-            if (std.mem.startsWith(u8, line, "#")) {
+            const trimmed_line = std.mem.trim(u8, line, &std.ascii.whitespace);
+            if (std.mem.startsWith(u8, trimmed_line, "#")) {
                 continue :line;
             }
 
-            if (std.mem.trim(u8, line, &std.ascii.whitespace).len == 0) {
+            if (std.mem.startsWith(u8, line, "comment")) {
+                std.log.err("TODO: comment:\"{f}\"", .{std.zig.fmtString(line)});
+                continue :line;
+            }
+
+            if (trimmed_line.len == 0) {
                 if (self.state == .help) try self.help.append(self.gpa, '\n');
                 continue :line;
             }
@@ -109,9 +115,9 @@ pub const Wip = struct {
                 .{ "int", OptType.INT },
                 .{ "string", OptType.STRING },
             }) |typet| {
-                const prefix = "\t" ++ typet[0] ++ " ";
+                const prefix = "\t" ++ typet[0];
                 if (self.state == .config and std.mem.startsWith(u8, line, prefix)) {
-                    const rest = line[prefix.len..];
+                    const rest = line[@min(prefix.len + 1, line.len)..];
                     self.option.type = typet[1];
                     self.option.prompt = try self.getId(rest);
                     continue :line;
@@ -155,7 +161,6 @@ pub const Wip = struct {
                 continue :line;
             }
             if (self.state == .help) {
-                const trimmed_line = std.mem.trim(u8, line, &std.ascii.whitespace);
                 try self.help.appendSlice(self.gpa, trimmed_line);
                 try self.help.append(self.gpa, '\n');
                 continue :line;
@@ -200,6 +205,10 @@ pub const Wip = struct {
             if (std.mem.startsWith(u8, line, "choice")) {
                 self.state = .choice;
                 std.log.err("TODO: choice:\"{f}\"", .{std.zig.fmtString(line)});
+                continue :line;
+            }
+            if (std.mem.startsWith(u8, line, "mainmenu")) {
+                std.log.err("TODO: mainmenu:\"{f}\"", .{std.zig.fmtString(line)});
                 continue :line;
             }
             if (self.state == .choice) {
@@ -255,6 +264,7 @@ pub const Wip = struct {
 };
 
 pub fn ConfigHeader(comptime self: KConfig) type {
+    @setEvalBranchQuota(2 * self.options.len);
     comptime var field_names: [self.options.len][]const u8 = undefined;
     comptime var field_types: [self.options.len]type = undefined;
     comptime var field_attrs: [self.options.len]std.builtin.Type.Struct.FieldAttributes = undefined;
@@ -263,7 +273,7 @@ pub fn ConfigHeader(comptime self: KConfig) type {
         const idx = i - invalid_fields;
         field_names[idx] = switch (option.type) {
             .BOOL => "ENABLE_" ++ option.name,
-            .STRING => option.name,
+            .STRING => "CONFIG_" ++ option.name,
             else => {
                 invalid_fields += 1;
                 continue;
@@ -288,6 +298,7 @@ pub fn ConfigHeader(comptime self: KConfig) type {
     return struct {
         inner: T,
         pub fn apply(b: *std.Build) @This() {
+            @setEvalBranchQuota(2 * self.options.len);
             var inner: T = undefined;
             inline for (self.options) |option| {
                 switch (option.type) {
@@ -300,8 +311,9 @@ pub fn ConfigHeader(comptime self: KConfig) type {
                         }
                     },
                     .STRING => {
+                        const option_name = "CONFIG_" ++ option.name;
                         const default = if (option.default) |default| default.STRING else "";
-                        @field(inner, option.name) = b.option([]const u8, option.name, option.help) orelse default;
+                        @field(inner, option_name) = b.option([]const u8, option.name, option.help) orelse default;
                     },
                     else => continue,
                 }
