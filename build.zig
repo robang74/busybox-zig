@@ -1,5 +1,7 @@
 const std = @import("std");
 const Build = std.Build;
+const KConfig = @import("src/KConfig.zig");
+const bb_config: KConfig = @import("src/BBConfig.zon");
 
 pub fn build(b: *Build) void {
     const target = b.standardTargetOptions(.{});
@@ -43,7 +45,7 @@ pub fn build(b: *Build) void {
     const applet_h_insert = applet_h_run.addOutputFileArg("applet_insert.h");
     const autoconf_if = applet_h_run.addOutputFileArg("autoconf_if.h");
     const kconfig_in = applet_h_run.addOutputFileArg("Config.in");
-    const kconfig_zon = applet_h_run.addOutputFileArg("KConfig.zon");
+    const kconfig_zon = applet_h_run.addOutputFileArg("BBConfig.zon");
     applet_h_run.addDirectoryArg(busybox_dep.path(""));
     inline for (&.{
         "archival",
@@ -73,7 +75,7 @@ pub fn build(b: *Build) void {
 
     _ = h_wf.addCopyFile(autoconf_if, "include/autoconf_if.h");
     headers.dependOn(&b.addInstallHeaderFile(autoconf_if, "autoconf_if.h").step);
-    update_src_step.addCopyFileToSource(kconfig_zon, "src/KConfig.zon");
+    update_src_step.addCopyFileToSource(kconfig_zon, "src/BBConfig.zon");
 
     const applets_h = TemplateFileContents.run(
         b,
