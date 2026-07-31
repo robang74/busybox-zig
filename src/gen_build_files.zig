@@ -53,23 +53,30 @@ pub fn main(init: std.process.Init) !void {
     for (inpaths) |inp| {
         const indir = try cwd.openDir(io, inp, .{ .iterate = true });
         defer indir.close(io);
-        var dir_iter = indir.iterate();
         const input_dir_stripped = if (std.mem.startsWith(u8, inp, input_base))
             inp[@min(input_base.len + std.fs.path.sep_str.len, inp.len)..]
         else
             inp;
-        while (try dir_iter.next(io)) |entry| {
-            if (std.mem.eql(u8, entry.name, "Config.in")) {
-                const inf = try indir.readFileAlloc(io, entry.name, gpa, .unlimited);
-                defer gpa.free(inf);
-                try config_src.print("\n# {s}/{s} \n", .{ input_dir_stripped, entry.name });
-                var iter = std.mem.splitAny(u8, inf, "\n\r");
-                while (iter.next()) |line| {
-                    if (std.mem.eql(u8, line, "INSERT")) continue;
-                    try config_src.print("{s}\n", .{line});
-                    try config.feedstr(line);
-                }
+
+        var config_suffix: ?[]const u8 = null;
+        cf_src: {
+            const inf = indir.readFileAlloc(io, "Config.src", arena, .unlimited) catch |err| switch (err) {
+                error.FileNotFound => break :cf_src,
+                else => return err,
+            };
+
+            try config_src.print("\n# {s}/{s} \n", .{ input_dir_stripped, "Config.src" });
+            if (std.mem.find(u8, inf, "\nINSERT\n")) |pos| {
+                try config_src.print("{s}\n", .{inf[0..pos]});
+                config_suffix = inf[pos + "\nINSERT\n".len ..];
             }
+            break :cf_src;
+        }
+
+        var dir_iter = indir.iterate();
+        while (try dir_iter.next(io)) |entry| {
+            // if (std.mem.eql(u8, entry.name, "Config.src")) {
+            // }
 
             if (!std.mem.endsWith(u8, entry.name, ".c")) continue;
             var first_config_line_in_file: bool = true;
@@ -104,6 +111,10 @@ pub fn main(init: std.process.Init) !void {
                     try config.feedstr(config_line);
                 }
             }
+        }
+
+        if (config_suffix) |suffix| {
+            try config_src.print("{s}\n", .{suffix});
         }
     }
     try applets_h.flush();
