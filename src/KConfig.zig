@@ -1,6 +1,8 @@
 const std = @import("std");
 const KConfig = @This();
 
+pub const Index = u32;
+
 // zig-pkg/N-V-__8AAPeNnQASY6taHrShjUcWbCd52cRZDuwfeg8t6UBq/docs/Kconfig-language.txt
 
 options: []const Option,
@@ -10,12 +12,14 @@ pub const Option = struct {
     name: []const u8,
     type: OptType,
     prompt: ?[]const u8,
+    menu: ?Index,
     depdendencies: []const Dependency,
     help: []const u8,
 
     pub const init: Option = .{
         .name = "",
         .prompt = null,
+        .menu = null,
         .depdendencies = &.{},
         .help = "",
         .type = .UNKNOWN,
@@ -37,12 +41,18 @@ pub const Dependency = struct {
 
 pub const Menu = struct {
     name: []const u8,
+
+    pub const init: Menu = .{
+        .name = "",
+    };
 };
 
 pub const Wip = struct {
     gpa: std.mem.Allocator,
     options: std.ArrayList(Option),
+    help: std.ArrayList(u8) = .empty,
     option: Option = .init,
+    menu: Menu = .init,
     state: enum {
         init,
         config,
@@ -52,7 +62,6 @@ pub const Wip = struct {
 
     pub fn feedstr(self: *Wip, bytes: []const u8) !void {
         var split = std.mem.splitAny(u8, bytes, "\r\n");
-        var help: std.ArrayList(u8) = .empty;
 
         line: while (split.next()) |line| {
             if (std.mem.startsWith(u8, line, "#")) {
@@ -60,23 +69,11 @@ pub const Wip = struct {
             }
 
             if (std.mem.trim(u8, line, &std.ascii.whitespace).len == 0) {
-                if (self.state == .help) try help.append(self.gpa, '\n');
+                if (self.state == .help) try self.help.append(self.gpa, '\n');
                 continue :line;
             }
             if (std.mem.startsWith(u8, line, "config ")) {
-                if (self.state == .help) {
-                    self.option.help = try help.toOwnedSlice(self.gpa);
-                    help = .empty;
-                }
-
-                if (self.state == .config or self.state == .help) {
-                    if (self.option.type == .UNKNOWN) {
-                        std.log.err("error type not known:\"{f}\"", .{std.zig.fmtString(line)});
-                        return error.TypeNotKnown;
-                    }
-                    try self.options.append(self.gpa, self.option);
-                    self.option = .init;
-                }
+                try self.newBlock();
 
                 self.option.name = try self.gpa.dupe(u8, line["config ".len..]);
                 self.state = .config;
@@ -119,8 +116,8 @@ pub const Wip = struct {
             }
             if (self.state == .help) {
                 const trimmed_line = std.mem.trim(u8, line, &std.ascii.whitespace);
-                try help.appendSlice(self.gpa, trimmed_line);
-                try help.append(self.gpa, '\n');
+                try self.help.appendSlice(self.gpa, trimmed_line);
+                try self.help.append(self.gpa, '\n');
                 continue :line;
             }
 
@@ -171,6 +168,21 @@ pub const Wip = struct {
 
             std.log.err("state: {} unknown line:\"{f}\"", .{ self.state, std.zig.fmtString(line) });
             return error.TODO;
+        }
+    }
+    pub fn newBlock(self: *Wip) !void {
+        if (self.state == .help) {
+            self.option.help = try self.help.toOwnedSlice(self.gpa);
+            self.help = .empty;
+        }
+
+        if (self.state == .config or self.state == .help) {
+            if (self.option.type == .UNKNOWN) {
+                // std.log.err("error type not known:\"{f}\"", .{std.zig.fmtString(line)});
+                return error.TypeNotKnown;
+            }
+            try self.options.append(self.gpa, self.option);
+            self.option = .init;
         }
     }
 
