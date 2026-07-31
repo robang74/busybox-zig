@@ -21,9 +21,10 @@ pub fn main(init: std.process.Init) !void {
 
     const applets_h_path = args[1];
     const autoconf_if_path = args[2];
-    const config_src_path = args[3];
-    const input_base = args[4];
-    const inpaths = args[5..];
+    const kconfig_in_path = args[3];
+    const kconfig_zon_path = args[4];
+    const input_base = args[5];
+    const inpaths = args[6..];
 
     const applets_h_fd = try cwd.createFile(io, applets_h_path, .{});
     defer applets_h_fd.close(io);
@@ -37,16 +38,22 @@ pub fn main(init: std.process.Init) !void {
     var autoconf_if_w = autoconf_if_fd.writer(io, &autoconf_if_buf);
     const autoconf_if = &autoconf_if_w.interface;
 
+    const kconfig_in_fd = try cwd.createFile(io, kconfig_in_path, .{});
+    defer kconfig_in_fd.close(io);
+    var kconfig_in_buf: [4096]u8 = undefined;
+    var kconfig_in_w = kconfig_in_fd.writer(io, &kconfig_in_buf);
+    const kconfig_in = &kconfig_in_w.interface;
+
+    const kconfig_zon_fd = try cwd.createFile(io, kconfig_zon_path, .{});
+    defer kconfig_zon_fd.close(io);
+    var kconfig_zon_buf: [4096]u8 = undefined;
+    var kconfig_zon_w = kconfig_zon_fd.writer(io, &kconfig_zon_buf);
+    const kconfig_zon = &kconfig_zon_w.interface;
+
     var config: KConfig.Wip = .{
         .gpa = arena,
         .options = .empty,
     };
-
-    const config_src_fd = try cwd.createFile(io, config_src_path, .{});
-    defer config_src_fd.close(io);
-    var config_src_buf: [4096]u8 = undefined;
-    var config_src_w = config_src_fd.writer(io, &config_src_buf);
-    const config_src = &config_src_w.interface;
 
     for (inpaths) |inp| {
         const indir = try cwd.openDir(io, inp, .{ .iterate = true });
@@ -63,9 +70,9 @@ pub fn main(init: std.process.Init) !void {
                 else => return err,
             };
 
-            try config_src.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, "Config.src" });
+            try kconfig_in.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, "Config.src" });
             if (std.mem.find(u8, inf, "\nINSERT\n")) |pos| {
-                try config_src.print("{s}", .{inf[0 .. pos + 1]});
+                try kconfig_in.print("{s}", .{inf[0 .. pos + 1]});
                 try config.feedstr(inf[0 .. pos + 1]);
                 config_suffix = inf[pos + "\nINSERT\n".len ..];
             }
@@ -99,22 +106,23 @@ pub fn main(init: std.process.Init) !void {
                 }
                 if (std.mem.startsWith(u8, line, "//config:")) {
                     if (first_config_line_in_file) {
-                        try config_src.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, entry.name });
+                        try kconfig_in.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, entry.name });
                         first_config_line_in_file = false;
                     }
                     const config_line = line["//config:".len..];
-                    try config_src.print("{s}\n", .{config_line});
+                    try kconfig_in.print("{s}\n", .{config_line});
                     try config.feedstr(config_line);
                 }
             }
         }
 
         if (config_suffix) |suffix| {
-            try config_src.print("{s}", .{suffix});
+            try kconfig_in.print("{s}", .{suffix});
             try config.feedstr(suffix);
         }
     }
-    std.log.info("config:\n{f}", .{struct {
+
+    try kconfig_zon.print("{f}\n", .{struct {
         cfg: KConfig,
         pub fn format(self: @This(), w: *std.Io.Writer) !void {
             try std.zon.stringify.serialize(self.cfg, .{}, w);
@@ -122,7 +130,9 @@ pub fn main(init: std.process.Init) !void {
     }{
         .cfg = config.config(),
     }});
+
     try applets_h.flush();
     try autoconf_if.flush();
-    try config_src.flush();
+    try kconfig_in.flush();
+    try kconfig_zon.flush();
 }

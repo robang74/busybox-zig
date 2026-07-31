@@ -42,7 +42,8 @@ pub fn build(b: *Build) void {
     const applet_h_run = b.addRunArtifact(applet_h_gen);
     const applet_h_insert = applet_h_run.addOutputFileArg("applet_insert.h");
     const autoconf_if = applet_h_run.addOutputFileArg("autoconf_if.h");
-    const config_in = applet_h_run.addOutputFileArg("Config.in");
+    const kconfig_in = applet_h_run.addOutputFileArg("Config.in");
+    const kconfig_zon = applet_h_run.addOutputFileArg("KConfig.zon");
     applet_h_run.addDirectoryArg(busybox_dep.path(""));
     inline for (&.{
         "archival",
@@ -72,6 +73,7 @@ pub fn build(b: *Build) void {
 
     _ = h_wf.addCopyFile(autoconf_if, "include/autoconf_if.h");
     headers.dependOn(&b.addInstallHeaderFile(autoconf_if, "autoconf_if.h").step);
+    update_src_step.addCopyFileToSource(kconfig_zon, "src/KConfig.zon");
 
     const applets_h = TemplateFileContents.run(
         b,
@@ -84,7 +86,7 @@ pub fn build(b: *Build) void {
     update_src_step.addCopyFileToSource(applets_h, "include/applets.h");
 
     headers.dependOn(&b.addInstallHeaderFile(applets_h, "applets.h").step);
-    headers.dependOn(&b.addInstallHeaderFile(config_in, "Config.in").step);
+    headers.dependOn(&b.addInstallHeaderFile(kconfig_in, "Config.in").step);
 
     const autoconf_inner_h = b.addConfigHeader(.{
         .style = .blank,
