@@ -688,6 +688,7 @@ pub fn build(b: *Build) void {
     });
     b.installArtifact(exe);
 
+    busybox.addIncludePath(num_applets.dirname());
     busybox.addIncludePath(h_include);
     busybox.addIncludePath(autoconf_inner_h.getOutputDir());
     busybox.addCSourceFiles(.{
@@ -697,6 +698,29 @@ pub fn build(b: *Build) void {
             // "usage.c",
         },
     });
+    busybox.addCSourceFiles(.{
+        .root = busybox_dep.path("coreutils"),
+        .files = &.{
+            "od.c",
+            "yes.c",
+            "chmod.c",
+        },
+    });
+
+    busybox.addCSourceFiles(.{
+        .root = busybox_dep.path("archival/libarchive"),
+        .files = &.{
+            "decompress_bunzip2.c",
+            "open_transformer.c",
+        },
+    });
+
+    // busybox.addCSourceFiles(.{
+    //     .root = busybox_dep.path("shell"),
+    //     .files = &.{
+    //         "hush.c",
+    //     },
+    // });
 
     const libbbmod = b.addModule("libbb", .{
         .target = target,

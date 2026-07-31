@@ -1,6 +1,9 @@
 
 #include "autoconf_if.h"
 
+#define IF_DESKTOP(...)
+#define IF_NOT_DESKTOP(...) __VA_ARGS__
+
 #define IF_SELINUX(...)
 #define IF_NOT_SELINUX(...) __VA_ARGS__
 
@@ -19,6 +22,9 @@
 #define IF_FEATURE_INDIVIDUAL(...)
 #define IF_NOT_FEATURE_INDIVIDUAL(...) __VA_ARGS__
 
+#define IF_FEATURE_MTAB_SUPPORT(...)
+#define IF_NOT_FEATURE_MTAB_SUPPORT(...) __VA_ARGS__
+
 #undef IF_OD
 #ifdef MAKE_SUID
 #define IF_OD(...) __VA_ARGS__ "CONFIG_OD"
@@ -27,9 +33,9 @@
 #endif
 
 #ifdef MAKE_SUID
-# define IF_FEATURE_CP_REFLINK(...) __VA_ARGS__ "CONFIG_FEATURE_CP_REFLINK"
+#define IF_FEATURE_CP_REFLINK(...) __VA_ARGS__ "CONFIG_FEATURE_CP_REFLINK"
 #else
-# define IF_FEATURE_CP_REFLINK(...) __VA_ARGS__
+#define IF_FEATURE_CP_REFLINK(...) __VA_ARGS__
 #endif
 
 #ifdef MAKE_SUID
@@ -51,9 +57,9 @@
 #endif
 
 #ifdef MAKE_SUID
-# define IF_SHELL_ASH(...) __VA_ARGS__ "CONFIG_SHELL_ASH"
+#define IF_SHELL_ASH(...) __VA_ARGS__ "CONFIG_SHELL_ASH"
 #else
-# define IF_SHELL_ASH(...) __VA_ARGS__
+#define IF_SHELL_ASH(...) __VA_ARGS__
 #endif
 
 #ifdef MAKE_SUID
