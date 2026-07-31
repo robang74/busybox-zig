@@ -37,11 +37,9 @@ pub fn main(init: std.process.Init) !void {
     var autoconf_if_w = autoconf_if_fd.writer(io, &autoconf_if_buf);
     const autoconf_if = &autoconf_if_w.interface;
 
-    var config_buf: [4096]u8 = undefined;
     var config: KConfig.Wip = .{
-        .buffer = &config_buf,
+        .gpa = arena,
         .options = .empty,
-        .pos = 0,
     };
 
     const config_src_fd = try cwd.createFile(io, config_src_path, .{});
@@ -65,7 +63,7 @@ pub fn main(init: std.process.Init) !void {
                 else => return err,
             };
 
-            try config_src.print("\n# {s}/{s} \n", .{ input_dir_stripped, "Config.src" });
+            try config_src.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, "Config.src" });
             if (std.mem.find(u8, inf, "\nINSERT\n")) |pos| {
                 try config_src.print("{s}\n", .{inf[0..pos]});
                 config_suffix = inf[pos + "\nINSERT\n".len ..];
@@ -75,9 +73,6 @@ pub fn main(init: std.process.Init) !void {
 
         var dir_iter = indir.iterate();
         while (try dir_iter.next(io)) |entry| {
-            // if (std.mem.eql(u8, entry.name, "Config.src")) {
-            // }
-
             if (!std.mem.endsWith(u8, entry.name, ".c")) continue;
             var first_config_line_in_file: bool = true;
 
@@ -103,7 +98,7 @@ pub fn main(init: std.process.Init) !void {
                 }
                 if (std.mem.startsWith(u8, line, "//config:")) {
                     if (first_config_line_in_file) {
-                        try config_src.print("\n# {s}/{s} \n", .{ input_dir_stripped, entry.name });
+                        try config_src.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, entry.name });
                         first_config_line_in_file = false;
                     }
                     const config_line = line["//config:".len..];
