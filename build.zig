@@ -42,7 +42,7 @@ pub fn build(b: *Build) void {
     const applet_h_run = b.addRunArtifact(applet_h_gen);
     const applet_h_insert = applet_h_run.addOutputFileArg("applet_insert.h");
     const autoconf_if = applet_h_run.addOutputFileArg("autoconf_if.h");
-    const config_src = applet_h_run.addOutputFileArg("Config.src");
+    const config_in = applet_h_run.addOutputFileArg("Config.in");
     applet_h_run.addDirectoryArg(busybox_dep.path(""));
     inline for (&.{
         "archival",
@@ -84,7 +84,7 @@ pub fn build(b: *Build) void {
     update_src_step.addCopyFileToSource(applets_h, "include/applets.h");
 
     headers.dependOn(&b.addInstallHeaderFile(applets_h, "applets.h").step);
-    headers.dependOn(&b.addInstallHeaderFile(config_src, "Config.src").step);
+    headers.dependOn(&b.addInstallHeaderFile(config_in, "Config.in").step);
 
     const autoconf_inner_h = b.addConfigHeader(.{
         .style = .blank,

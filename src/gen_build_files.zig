@@ -59,7 +59,7 @@ pub fn main(init: std.process.Init) !void {
         else
             inp;
         while (try dir_iter.next(io)) |entry| {
-            if (std.mem.eql(u8, entry.name, "Config.src")) {
+            if (std.mem.eql(u8, entry.name, "Config.in")) {
                 const inf = try indir.readFileAlloc(io, entry.name, gpa, .unlimited);
                 defer gpa.free(inf);
                 try config_src.print("\n# {s}/{s} \n", .{ input_dir_stripped, entry.name });
