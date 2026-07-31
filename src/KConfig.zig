@@ -11,8 +11,8 @@ menues: []const Menu,
 pub const Option = struct {
     name: []const u8,
     type: OptType,
-    prompt: ?[]const u8,
-    menu: ?Index,
+    prompt: ?[]const u8 = null,
+    menu: ?Index = null,
     depdendencies: []const Dependency,
     help: []const u8,
 

@@ -125,7 +125,9 @@ pub fn main(init: std.process.Init) !void {
     try kconfig_zon.print("{f}\n", .{struct {
         cfg: KConfig,
         pub fn format(self: @This(), w: *std.Io.Writer) !void {
-            try std.zon.stringify.serialize(self.cfg, .{}, w);
+            try std.zon.stringify.serialize(self.cfg, .{
+                .emit_default_optional_fields = false,
+            }, w);
         }
     }{
         .cfg = config.config(),
