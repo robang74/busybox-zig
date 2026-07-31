@@ -55,13 +55,25 @@ pub fn main(init: std.process.Init) !void {
         defer indir.close(io);
         var dir_iter = indir.iterate();
         const input_dir_stripped = if (std.mem.startsWith(u8, inp, input_base))
-            inp[input_base.len + std.fs.path.sep_str.len ..]
+            inp[@min(input_base.len + std.fs.path.sep_str.len, inp.len)..]
         else
             inp;
         while (try dir_iter.next(io)) |entry| {
-            var first_config_line_in_file: bool = true;
+            if (std.mem.eql(u8, entry.name, "Config.src")) {
+                const inf = try indir.readFileAlloc(io, entry.name, gpa, .unlimited);
+                defer gpa.free(inf);
+                try config_src.print("\n# {s}/{s} \n", .{ input_dir_stripped, entry.name });
+                var iter = std.mem.splitAny(u8, inf, "\n\r");
+                while (iter.next()) |line| {
+                    if (std.mem.eql(u8, line, "INSERT")) continue;
+                    try config_src.print("{s}\n", .{line});
+                    try config.feedstr(line);
+                }
+            }
 
             if (!std.mem.endsWith(u8, entry.name, ".c")) continue;
+            var first_config_line_in_file: bool = true;
+
             const inf = try indir.readFileAlloc(io, entry.name, gpa, .unlimited);
             defer gpa.free(inf);
             var iter = std.mem.splitAny(u8, inf, "\n\r");

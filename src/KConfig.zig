@@ -4,6 +4,7 @@ const KConfig = @This();
 // zig-pkg/N-V-__8AAPeNnQASY6taHrShjUcWbCd52cRZDuwfeg8t6UBq/docs/Kconfig-language.txt
 
 options: []const Option,
+menues: []const Menu,
 
 pub const Option = struct {
     name: []const u8,
@@ -17,6 +18,7 @@ pub const Option = struct {
 };
 
 pub const OptType = enum {
+    BOOL,
     TRISTATE,
     STRING,
     HEX,
@@ -25,6 +27,10 @@ pub const OptType = enum {
 
 pub const Dependency = struct {
     option: []const u8,
+};
+
+pub const Menu = struct {
+    name: []const u8,
 };
 
 pub const Wip = struct {
@@ -39,8 +45,10 @@ pub const Wip = struct {
         self.pos += bytes.len;
         const slice = self.buffer[0..self.pos];
         var split = std.mem.splitAny(u8, slice, "\r\n");
+        // var option: Option = undefined;
         while (split.next()) |line| {
             _ = line;
+            // if (std.mem.startsWith(u8, , needle: []const T))
         }
         self.pos = 0;
     }
