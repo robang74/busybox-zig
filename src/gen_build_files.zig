@@ -52,7 +52,6 @@ pub fn main(init: std.process.Init) !void {
 
     var config: KConfig.Wip = .{
         .gpa = arena,
-        .options = .empty,
     };
 
     for (inpaths) |inp| {
@@ -122,6 +121,7 @@ pub fn main(init: std.process.Init) !void {
         }
     }
 
+    try config.finish();
     try kconfig_zon.print("{f}\n", .{struct {
         cfg: KConfig,
         pub fn format(self: @This(), w: *std.Io.Writer) !void {

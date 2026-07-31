@@ -6,12 +6,13 @@ pub const Index = u32;
 // zig-pkg/N-V-__8AAPeNnQASY6taHrShjUcWbCd52cRZDuwfeg8t6UBq/docs/Kconfig-language.txt
 
 options: []const Option,
-menues: []const Menu,
+menus: []const Menu,
 
 pub const Option = struct {
     name: []const u8,
     type: OptType,
     prompt: ?[]const u8 = null,
+    default: ?OptValue = null,
     menu: ?Index = null,
     depdendencies: []const Dependency,
     help: []const u8,
@@ -35,6 +36,19 @@ pub const OptType = enum {
     INT,
 };
 
+pub const OptValue = union(OptType) {
+    UNKNOWN: void,
+    BOOL: bool,
+    TRISTATE: enum {
+        yes,
+        no,
+        unset,
+    },
+    STRING: []const u8,
+    HEX: []const u8,
+    INT: i64,
+};
+
 pub const Dependency = struct {
     option: []const u8,
 };
@@ -49,18 +63,29 @@ pub const Menu = struct {
 
 pub const Wip = struct {
     gpa: std.mem.Allocator,
-    options: std.ArrayList(Option),
-    help: std.ArrayList(u8) = .empty,
+    options: std.ArrayList(Option) = .empty,
     option: Option = .init,
+    help: std.ArrayList(u8) = .empty,
+    menus: std.ArrayList(Menu) = .empty,
     menu: Menu = .init,
     state: enum {
         init,
         config,
         help,
         choice,
+        finished,
     } = .init,
 
-    pub fn feedstr(self: *Wip, bytes: []const u8) !void {
+    pub const FeedError = error{
+        OutOfMemory,
+        TypeNotKnown,
+        Malformed,
+        TODO,
+        Finished,
+    };
+
+    pub fn feedstr(self: *Wip, bytes: []const u8) FeedError!void {
+        if (self.state == .finished) return error.Finished;
         var split = std.mem.splitAny(u8, bytes, "\r\n");
 
         line: while (split.next()) |line| {
@@ -73,9 +98,9 @@ pub const Wip = struct {
                 continue :line;
             }
             if (std.mem.startsWith(u8, line, "config ")) {
-                try self.newBlock();
+                try self.finishBlock();
 
-                self.option.name = try self.gpa.dupe(u8, line["config ".len..]);
+                self.option.name = try self.getId(line["config ".len..]);
                 self.state = .config;
                 continue :line;
             }
@@ -85,29 +110,44 @@ pub const Wip = struct {
                 .{ "string", OptType.STRING },
             }) |typet| {
                 const prefix = "\t" ++ typet[0] ++ " ";
-                if (std.mem.startsWith(u8, line, prefix)) {
+                if (self.state == .config and std.mem.startsWith(u8, line, prefix)) {
                     const rest = line[prefix.len..];
-                    if (std.mem.find(u8, rest, "\"")) |startpos| {
-                        if (std.mem.find(u8, rest[startpos + 1 ..], "\"")) |endpos| {
-                            self.option.type = typet[1];
-                            self.option.prompt = try self.gpa.dupe(u8, rest[startpos + 1 .. endpos + 1]);
-                            std.log.info("option: {s} {} {s}", .{
-                                self.option.name,
-                                self.option.type,
-                                self.option.prompt.?,
-                            });
-                            continue :line;
-                        } else {
-                            return error.Malformed;
-                        }
-                    } else {
-                        self.option.type = typet[1];
-                        continue :line;
-                    }
+                    self.option.type = typet[1];
+                    self.option.prompt = try self.getId(rest);
+                    continue :line;
                 }
             }
             if (std.mem.startsWith(u8, line, "\tdefault ")) {
-                std.log.err("TODO: default:\"{f}\"", .{std.zig.fmtString(line)});
+                // std.log.err("TODO: default:\"{f}\"", .{std.zig.fmtString(line)});
+                const rest = line["\tdefault ".len..];
+                switch (self.option.type) {
+                    .UNKNOWN => return error.TypeNotKnown,
+                    .BOOL => {
+                        if (std.mem.eql(u8, rest, "y")) {
+                            self.option.default = .{ .BOOL = true };
+                            continue :line;
+                        }
+                        if (std.mem.eql(u8, rest, "n")) {
+                            self.option.default = .{ .BOOL = false };
+                            continue :line;
+                        }
+
+                        // default FEATURE_MAKEDEVS_TABLE
+                        std.log.err("TODO:\"{f}\"", .{std.zig.fmtString(line)});
+                        // return error.Malformed;
+                    },
+                    .INT => {
+                        self.option.default = .{
+                            .INT = std.fmt.parseInt(i64, rest, 10) catch |err| {
+                                std.log.err("TODO: fix parseInt error: {} \"{f}\"", .{ err, std.zig.fmtString(line) });
+                                continue :line;
+                            },
+                        };
+                    },
+                    else => {
+                        std.log.err("TODO:\"{f}\"", .{std.zig.fmtString(line)});
+                    },
+                }
                 continue :line;
             }
             if (std.mem.startsWith(u8, line, "\thelp")) {
@@ -170,7 +210,33 @@ pub const Wip = struct {
             return error.TODO;
         }
     }
-    pub fn newBlock(self: *Wip) !void {
+
+    pub fn finish(self: *Wip) !void {
+        try self.finishBlock();
+        self.state = .finished;
+    }
+
+    pub fn config(self: Wip) KConfig {
+        return .{
+            .options = self.options.items,
+            .menus = self.menus.items,
+        };
+    }
+
+    fn getId(self: Wip, bytes: []const u8) ![]u8 {
+        if (std.mem.find(u8, bytes, "\"")) |startpos| {
+            if (std.mem.find(u8, bytes[startpos + 1 ..], "\"")) |endpos| {
+                return self.gpa.dupe(u8, bytes[startpos + 1 .. endpos + 1]); // TODO: unescape string
+            } else {
+                return error.Malformed;
+            }
+        } else if (std.mem.find(u8, bytes, "#")) |endpos| {
+            return self.gpa.dupe(u8, bytes[0..endpos]);
+        }
+        return self.gpa.dupe(u8, bytes);
+    }
+
+    fn finishBlock(self: *Wip) FeedError!void {
         if (self.state == .help) {
             self.option.help = try self.help.toOwnedSlice(self.gpa);
             self.help = .empty;
@@ -184,12 +250,6 @@ pub const Wip = struct {
             try self.options.append(self.gpa, self.option);
             self.option = .init;
         }
-    }
-
-    pub fn config(self: Wip) KConfig {
-        return .{
-            .options = self.options.items,
-            .menues = &.{},
-        };
+        self.state = .init;
     }
 };
