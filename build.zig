@@ -3,6 +3,8 @@ const Build = std.Build;
 const KConfig = @import("src/KConfig.zig");
 const bb_config: KConfig = @import("src/BBConfig.zon");
 
+const ConfigHeader = bb_config.ConfigHeader();
+
 pub fn build(b: *Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
@@ -13,6 +15,13 @@ pub fn build(b: *Build) void {
     update_src.dependOn(&update_src_step.step);
 
     const headers = b.step("headers", "install generated headers");
+
+    const ch = ConfigHeader.apply(b);
+    const autoconf_inner_auto_h = b.addConfigHeader(.{
+        .style = .blank,
+        .include_path = "autoconf_inner_auto.h",
+    }, ch.inner);
+    headers.dependOn(&b.addInstallHeaderFile(autoconf_inner_auto_h.getOutputFile(), "autoconf_inner_auto.h").step);
 
     const h_wf = b.addWriteFiles();
     const h_include = h_wf.getDirectory().path(b, "include");

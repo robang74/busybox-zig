@@ -253,3 +253,62 @@ pub const Wip = struct {
         self.state = .init;
     }
 };
+
+pub fn ConfigHeader(comptime self: KConfig) type {
+    comptime var field_names: [self.options.len][]const u8 = undefined;
+    comptime var field_types: [self.options.len]type = undefined;
+    comptime var field_attrs: [self.options.len]std.builtin.Type.Struct.FieldAttributes = undefined;
+    comptime var invalid_fields: usize = 0;
+    for (self.options, 0..) |option, i| {
+        const idx = i - invalid_fields;
+        field_names[idx] = switch (option.type) {
+            .BOOL => "ENABLE_" ++ option.name,
+            .STRING => option.name,
+            else => {
+                invalid_fields += 1;
+                continue;
+            },
+        };
+        field_types[idx] = switch (option.type) {
+            .BOOL => bool,
+            .STRING => []const u8,
+            else => {},
+        };
+        field_attrs[idx] = .{};
+    }
+    const fields = self.options.len - invalid_fields;
+    const T = @Struct(
+        .auto,
+        null,
+        field_names[0..fields],
+        field_types[0..fields],
+        field_attrs[0..fields],
+    );
+
+    return struct {
+        inner: T,
+        pub fn apply(b: *std.Build) @This() {
+            var inner: T = undefined;
+            inline for (self.options) |option| {
+                switch (option.type) {
+                    .BOOL => {
+                        const option_name = "ENABLE_" ++ option.name;
+                        if (option.default) |default| {
+                            @field(inner, option_name) = b.option(bool, option.name, option.help) orelse default.BOOL;
+                        } else {
+                            @field(inner, option_name) = b.option(bool, option.name, option.help) orelse false;
+                        }
+                    },
+                    .STRING => {
+                        const default = if (option.default) |default| default.STRING else "";
+                        @field(inner, option.name) = b.option([]const u8, option.name, option.help) orelse default;
+                    },
+                    else => continue,
+                }
+            }
+            return .{
+                .inner = inner,
+            };
+        }
+    };
+}
