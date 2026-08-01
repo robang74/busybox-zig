@@ -17,11 +17,14 @@ pub fn build(b: *Build) void {
     const headers = b.step("headers", "install generated headers");
 
     const ch = ConfigHeader.apply(b);
-    const autoconf_inner_auto_h = b.addConfigHeader(.{
-        .style = .blank,
-        .include_path = "autoconf_inner_auto.h",
-    }, ch.inner);
-    headers.dependOn(&b.addInstallHeaderFile(autoconf_inner_auto_h.getOutputFile(), "autoconf_inner_auto.h").step);
+    {
+        @setEvalBranchQuota(2 * bb_config.options.len);
+        const autoconf_inner_auto_h = b.addConfigHeader(.{
+            .style = .blank,
+            .include_path = "autoconf_inner_auto.h",
+        }, ch.inner);
+        headers.dependOn(&b.addInstallHeaderFile(autoconf_inner_auto_h.getOutputFile(), "autoconf_inner_auto.h").step);
+    }
 
     const h_wf = b.addWriteFiles();
     const h_include = h_wf.getDirectory().path(b, "include");
@@ -62,9 +65,10 @@ pub fn build(b: *Build) void {
         "coreutils",
         "e2fsprogs",
         "editors",
-        "init",
         "findutils",
+        "init",
         "klibc-utils",
+        "libbb",
         "loginutils",
         "mailutils",
         "miscutils",

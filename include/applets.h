@@ -382,6 +382,16 @@ IF_VI(APPLET(vi, BB_DIR_BIN, BB_SUID_DROP))
 IF_SED(APPLET(sed, BB_DIR_BIN, BB_SUID_DROP))
 /* editors/awk.c */
 IF_AWK(APPLET_NOEXEC(awk, awk, BB_DIR_USR_BIN, BB_SUID_DROP, awk))
+/* findutils/grep.c */
+IF_GREP(APPLET(grep, BB_DIR_BIN, BB_SUID_DROP))
+/* findutils/grep.c */
+IF_EGREP(APPLET_ODDNAME(egrep, grep, BB_DIR_BIN, BB_SUID_DROP, egrep))
+/* findutils/grep.c */
+IF_FGREP(APPLET_ODDNAME(fgrep, grep, BB_DIR_BIN, BB_SUID_DROP, fgrep))
+/* findutils/find.c */
+IF_FIND(APPLET_NOEXEC(find, find, BB_DIR_USR_BIN, BB_SUID_DROP, find))
+/* findutils/xargs.c */
+IF_XARGS(APPLET_NOEXEC(xargs, xargs, BB_DIR_USR_BIN, BB_SUID_DROP, xargs))
 /* init/init.c */
 IF_INIT(APPLET(init, BB_DIR_SBIN, BB_SUID_DROP))
 /* init/init.c */
@@ -394,20 +404,14 @@ IF_POWEROFF(APPLET_ODDNAME(poweroff, halt, BB_DIR_SBIN, BB_SUID_DROP, poweroff))
 IF_REBOOT(  APPLET_ODDNAME(reboot,   halt, BB_DIR_SBIN, BB_SUID_DROP, reboot))
 /* init/bootchartd.c */
 IF_BOOTCHARTD(APPLET(bootchartd, BB_DIR_SBIN, BB_SUID_DROP))
-/* findutils/grep.c */
-IF_GREP(APPLET(grep, BB_DIR_BIN, BB_SUID_DROP))
-/* findutils/grep.c */
-IF_EGREP(APPLET_ODDNAME(egrep, grep, BB_DIR_BIN, BB_SUID_DROP, egrep))
-/* findutils/grep.c */
-IF_FGREP(APPLET_ODDNAME(fgrep, grep, BB_DIR_BIN, BB_SUID_DROP, fgrep))
-/* findutils/find.c */
-IF_FIND(APPLET_NOEXEC(find, find, BB_DIR_USR_BIN, BB_SUID_DROP, find))
-/* findutils/xargs.c */
-IF_XARGS(APPLET_NOEXEC(xargs, xargs, BB_DIR_USR_BIN, BB_SUID_DROP, xargs))
 /* klibc-utils/nuke.c */
 IF_NUKE(APPLET_NOEXEC(nuke, nuke, BB_DIR_BIN, BB_SUID_DROP, nuke))
 /* klibc-utils/resume.c */
 IF_RESUME(APPLET_NOEXEC(resume, resume, BB_DIR_BIN, BB_SUID_DROP, resume))
+/* libbb/bbunit.c */
+IF_UNIT_TEST(APPLET(unit, BB_DIR_USR_BIN, BB_SUID_DROP))
+/* libbb/appletlib.c */
+IF_BUSYBOX(IF_FEATURE_SH_STANDALONE(IF_FEATURE_TAB_COMPLETION(APPLET(busybox, BB_DIR_BIN, BB_SUID_MAYBE))))
 /* loginutils/sulogin.c */
 IF_SULOGIN(APPLET_NOEXEC(sulogin, sulogin, BB_DIR_SBIN, BB_SUID_DROP, sulogin))
 /* loginutils/chpasswd.c */

@@ -143,11 +143,18 @@ pub const Wip = struct {
                         // return error.Malformed;
                     },
                     .INT => {
+                        const rest_no_comment = std.mem.trim(u8, if (std.mem.find(u8, rest, "#")) |endpos|
+                            rest[0..endpos]
+                        else
+                            rest, &std.ascii.whitespace);
+                        const intval = std.fmt.parseInt(i64, rest_no_comment, 10) catch |err| {
+                            std.log.err("TODO: fix parseInt error: {} \"{f}\"", .{ err, std.zig.fmtString(rest_no_comment) });
+                            self.option.default = null;
+                            continue :line;
+                        };
+
                         self.option.default = .{
-                            .INT = std.fmt.parseInt(i64, rest, 10) catch |err| {
-                                std.log.err("TODO: fix parseInt error: {} \"{f}\"", .{ err, std.zig.fmtString(line) });
-                                continue :line;
-                            },
+                            .INT = intval,
                         };
                     },
                     else => {
@@ -274,6 +281,7 @@ pub fn ConfigHeader(comptime self: KConfig) type {
         field_names[idx] = switch (option.type) {
             .BOOL => "ENABLE_" ++ option.name,
             .STRING => "CONFIG_" ++ option.name,
+            .INT => "CONFIG_" ++ option.name,
             else => {
                 invalid_fields += 1;
                 continue;
@@ -282,6 +290,7 @@ pub fn ConfigHeader(comptime self: KConfig) type {
         field_types[idx] = switch (option.type) {
             .BOOL => bool,
             .STRING => []const u8,
+            .INT => i64,
             else => {},
         };
         field_attrs[idx] = .{};
@@ -314,6 +323,11 @@ pub fn ConfigHeader(comptime self: KConfig) type {
                         const option_name = "CONFIG_" ++ option.name;
                         const default = if (option.default) |default| default.STRING else "";
                         @field(inner, option_name) = b.option([]const u8, option.name, option.help) orelse default;
+                    },
+                    .INT => {
+                        const option_name = "CONFIG_" ++ option.name;
+                        const default = if (option.default) |default| default.INT else 0;
+                        @field(inner, option_name) = b.option(i64, option.name, option.help) orelse default;
                     },
                     else => continue,
                 }
