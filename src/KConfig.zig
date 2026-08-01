@@ -319,21 +319,23 @@ pub fn ConfigHeader(comptime self: KConfig) type {
                 switch (option.type) {
                     .BOOL => {
                         const option_name = "ENABLE_" ++ option.name;
-                        if (option.default) |default| {
-                            @field(inner, option_name) = b.option(bool, option.name, option.help) orelse default.BOOL;
-                        } else {
-                            @field(inner, option_name) = b.option(bool, option.name, option.help) orelse false;
-                        }
+                        const value = if (option.default) |default|
+                            b.option(bool, option.name, option.help) orelse default.BOOL
+                        else
+                            b.option(bool, option.name, option.help) orelse false;
+                        @field(inner, option_name) = value;
                     },
                     .STRING => {
                         const option_name = "CONFIG_" ++ option.name;
                         const default = if (option.default) |default| default.STRING else "";
-                        @field(inner, option_name) = b.option([]const u8, option.name, option.help) orelse default;
+                        const value = b.option([]const u8, option.name, option.help) orelse default;
+                        @field(inner, option_name) = value;
                     },
                     .INT => {
                         const option_name = "CONFIG_" ++ option.name;
                         const default = if (option.default) |default| default.INT else 0;
-                        @field(inner, option_name) = b.option(i64, option.name, option.help) orelse default;
+                        const value = b.option(i64, option.name, option.help) orelse default;
+                        @field(inner, option_name) = value;
                     },
                     else => continue,
                 }

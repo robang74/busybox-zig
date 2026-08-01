@@ -48,7 +48,7 @@ pub fn build(b: *Build) void {
     _ = h_wf.addCopyDirectory(b.path("include"), "include", .{});
 
     const applet_h_gen = b.addExecutable(.{
-        .name = "gen_builds_files",
+        .name = "gen_build_files",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/gen_build_files.zig"),
             .target = b.graph.host,
@@ -687,16 +687,16 @@ pub fn build(b: *Build) void {
     apptables.root_module.addIncludePath(autoconf_inner_include);
     const apptables_run = b.addRunArtifact(apptables);
     const applet_tables = apptables_run.addOutputFileArg("include/applet_tables.h");
+    const num_applets = apptables_run.addOutputFileArg("include/NUM_APPLETS.h");
 
     headers.dependOn(&b.addInstallHeaderFile(
         applet_tables,
         "applet_tables.h",
     ).step);
 
-    const num_applets = apptables_run.addOutputFileArg("include/NUM_APPLETS.h");
     headers.dependOn(&b.addInstallHeaderFile(
         num_applets,
-        "num_applets.h",
+        "NUM_APPLETS.h",
     ).step);
 
     const busybox = b.addModule("busybox", .{
