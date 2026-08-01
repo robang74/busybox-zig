@@ -1,6 +1,8 @@
 
 #include "autoconf_if.h"
 
+#define AUTOCONF_TIMESTAMP "2026-07-29 09:10:04 CEST"
+
 #define IF_DESKTOP(...)
 #define IF_NOT_DESKTOP(...) __VA_ARGS__
 

@@ -16,15 +16,14 @@ pub fn build(b: *Build) void {
 
     const headers = b.step("headers", "install generated headers");
 
+    const use_generated_autoconf = b.option(bool, "USE_GENERATED_AUTOCONF", "") orelse false;
     const ch = ConfigHeader.apply(b);
-    {
-        @setEvalBranchQuota(2 * bb_config.options.len);
-        const autoconf_inner_auto_h = b.addConfigHeader(.{
-            .style = .blank,
-            .include_path = "autoconf_inner_auto.h",
-        }, ch.inner);
-        headers.dependOn(&b.addInstallHeaderFile(autoconf_inner_auto_h.getOutputFile(), "autoconf_inner_auto.h").step);
-    }
+    @setEvalBranchQuota(2 * bb_config.options.len);
+    const autoconf_inner_generated_h = b.addConfigHeader(.{
+        .style = .blank,
+        .include_path = "autoconf_inner.h",
+    }, ch.inner);
+    headers.dependOn(&b.addInstallHeaderFile(autoconf_inner_generated_h.getOutputFile(), "autoconf_inner_generated.h").step);
 
     const h_wf = b.addWriteFiles();
     const h_include = h_wf.getDirectory().path(b, "include");
@@ -39,6 +38,9 @@ pub fn build(b: *Build) void {
         "applet_metadata.h",
         "unicode.h",
         "bb_archive.h",
+        "pwd_.h",
+        "grp_.h",
+        "shadow_.h",
     }) |hf| {
         const inc_p = b.fmt("include/{s}", .{hf});
         _ = h_wf.addCopyFile(busybox_dep.path(inc_p), inc_p);
@@ -107,8 +109,6 @@ pub fn build(b: *Build) void {
         .style = .blank,
         .include_path = "autoconf_inner.h",
     }, .{
-        .AUTOCONF_TIMESTAMP = "2026-07-29 09:10:04 CEST",
-
         .ENABLE_ECHO = 1,
         .ENABLE_TRUE = 1,
         .ENABLE_FALSE = 1,
@@ -661,6 +661,10 @@ pub fn build(b: *Build) void {
         .ENABLE_USE_BB_PWD_GRP = 0,
         .ENABLE_XXD = 1,
     });
+    const autoconf_inner_include = if (use_generated_autoconf)
+        autoconf_inner_generated_h.getOutputDir()
+    else
+        autoconf_inner_h.getOutputDir();
 
     headers.dependOn(&b.addInstallHeaderFile(
         autoconf_inner_h.getOutputFile(),
@@ -680,7 +684,7 @@ pub fn build(b: *Build) void {
     });
 
     apptables.root_module.addIncludePath(h_include);
-    apptables.root_module.addIncludePath(autoconf_inner_h.getOutputDir());
+    apptables.root_module.addIncludePath(autoconf_inner_include);
     const apptables_run = b.addRunArtifact(apptables);
     const applet_tables = apptables_run.addOutputFileArg("include/applet_tables.h");
 
@@ -707,7 +711,8 @@ pub fn build(b: *Build) void {
 
     busybox.addIncludePath(num_applets.dirname());
     busybox.addIncludePath(h_include);
-    busybox.addIncludePath(autoconf_inner_h.getOutputDir());
+
+    busybox.addIncludePath(autoconf_inner_include);
     busybox.addCSourceFiles(.{
         .root = busybox_dep.path("applets"),
         .files = &.{
@@ -744,7 +749,8 @@ pub fn build(b: *Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-    libbbmod.addIncludePath(autoconf_inner_h.getOutputDir());
+
+    libbbmod.addIncludePath(autoconf_inner_include);
     libbbmod.addIncludePath(h_include);
     libbbmod.addIncludePath(num_applets.dirname());
 

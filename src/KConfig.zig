@@ -126,14 +126,20 @@ pub const Wip = struct {
             if (std.mem.startsWith(u8, line, "\tdefault ")) {
                 // std.log.err("TODO: default:\"{f}\"", .{std.zig.fmtString(line)});
                 const rest = line["\tdefault ".len..];
+
+                const rest_no_comment = std.mem.trim(u8, if (std.mem.find(u8, rest, "#")) |endpos|
+                    rest[0..endpos]
+                else
+                    rest, &std.ascii.whitespace);
+
                 switch (self.option.type) {
                     .UNKNOWN => return error.TypeNotKnown,
                     .BOOL => {
-                        if (std.mem.eql(u8, rest, "y")) {
+                        if (std.mem.eql(u8, rest_no_comment, "y")) {
                             self.option.default = .{ .BOOL = true };
                             continue :line;
                         }
-                        if (std.mem.eql(u8, rest, "n")) {
+                        if (std.mem.eql(u8, rest_no_comment, "n")) {
                             self.option.default = .{ .BOOL = false };
                             continue :line;
                         }
@@ -143,10 +149,6 @@ pub const Wip = struct {
                         // return error.Malformed;
                     },
                     .INT => {
-                        const rest_no_comment = std.mem.trim(u8, if (std.mem.find(u8, rest, "#")) |endpos|
-                            rest[0..endpos]
-                        else
-                            rest, &std.ascii.whitespace);
                         const intval = std.fmt.parseInt(i64, rest_no_comment, 10) catch |err| {
                             std.log.err("TODO: fix parseInt error: {} \"{f}\"", .{ err, std.zig.fmtString(rest_no_comment) });
                             self.option.default = null;
@@ -156,6 +158,10 @@ pub const Wip = struct {
                         self.option.default = .{
                             .INT = intval,
                         };
+                    },
+                    .STRING => {
+                        const strval = try self.getId(rest_no_comment);
+                        self.option.default = .{ .STRING = strval };
                     },
                     else => {
                         std.log.err("TODO:\"{f}\"", .{std.zig.fmtString(line)});
