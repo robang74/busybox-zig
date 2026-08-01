@@ -18,12 +18,19 @@ pub fn build(b: *Build) void {
 
     const use_generated_autoconf = b.option(bool, "USE_GENERATED_AUTOCONF", "") orelse false;
     const ch = ConfigHeader.apply(b);
-    @setEvalBranchQuota(2 * bb_config.options.len);
-    const autoconf_inner_generated_h = b.addConfigHeader(.{
-        .style = .blank,
-        .include_path = "autoconf_inner.h",
-    }, ch.inner);
-    headers.dependOn(&b.addInstallHeaderFile(autoconf_inner_generated_h.getOutputFile(), "autoconf_inner_generated.h").step);
+
+    const make_autoconf_h = b.addExecutable(.{
+        .name = "make_autoconf_h",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/make_autoconf_h.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+        }),
+    });
+    const make_autoconf_run = b.addRunArtifact(make_autoconf_h);
+    const autoconf_h = make_autoconf_run.addOutputFileArg("autoconf_inner.h");
+    make_autoconf_run.addArg(b.fmt("{f}", .{ch}));
+    headers.dependOn(&b.addInstallHeaderFile(autoconf_h, "autoconf_inner_generated.h").step);
 
     const h_wf = b.addWriteFiles();
     const h_include = h_wf.getDirectory().path(b, "include");
@@ -662,7 +669,7 @@ pub fn build(b: *Build) void {
         .ENABLE_XXD = 1,
     });
     const autoconf_inner_include = if (use_generated_autoconf)
-        autoconf_inner_generated_h.getOutputDir()
+        autoconf_h.dirname()
     else
         autoconf_inner_h.getOutputDir();
 

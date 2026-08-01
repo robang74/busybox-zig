@@ -285,9 +285,9 @@ pub fn ConfigHeader(comptime self: KConfig) type {
     for (self.options, 0..) |option, i| {
         const idx = i - invalid_fields;
         field_names[idx] = switch (option.type) {
-            .BOOL => "ENABLE_" ++ option.name,
-            .STRING => "CONFIG_" ++ option.name,
-            .INT => "CONFIG_" ++ option.name,
+            .BOOL => option.name,
+            .STRING => option.name,
+            .INT => option.name,
             else => {
                 invalid_fields += 1;
                 continue;
@@ -311,14 +311,16 @@ pub fn ConfigHeader(comptime self: KConfig) type {
     );
 
     return struct {
+        pub const InnerType = T;
+        pub const FieldCount = self.options.len;
         inner: T,
         pub fn apply(b: *std.Build) @This() {
-            @setEvalBranchQuota(2 * self.options.len);
+            @setEvalBranchQuota(2 * FieldCount);
             var inner: T = undefined;
             inline for (self.options) |option| {
                 switch (option.type) {
                     .BOOL => {
-                        const option_name = "ENABLE_" ++ option.name;
+                        const option_name = option.name;
                         const value = if (option.default) |default|
                             b.option(bool, option.name, option.help) orelse default.BOOL
                         else
@@ -326,13 +328,13 @@ pub fn ConfigHeader(comptime self: KConfig) type {
                         @field(inner, option_name) = value;
                     },
                     .STRING => {
-                        const option_name = "CONFIG_" ++ option.name;
+                        const option_name = option.name;
                         const default = if (option.default) |default| default.STRING else "";
                         const value = b.option([]const u8, option.name, option.help) orelse default;
                         @field(inner, option_name) = value;
                     },
                     .INT => {
-                        const option_name = "CONFIG_" ++ option.name;
+                        const option_name = option.name;
                         const default = if (option.default) |default| default.INT else 0;
                         const value = b.option(i64, option.name, option.help) orelse default;
                         @field(inner, option_name) = value;
@@ -343,6 +345,13 @@ pub fn ConfigHeader(comptime self: KConfig) type {
             return .{
                 .inner = inner,
             };
+        }
+
+        pub fn format(myself: @This(), w: *std.Io.Writer) !void {
+            @setEvalBranchQuota(2 * FieldCount);
+            try std.json.Stringify.value(myself, .{
+                .emit_null_optional_fields = true,
+            }, w);
         }
     };
 }
