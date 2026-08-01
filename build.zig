@@ -904,7 +904,11 @@ pub fn build(b: *Build) void {
             "xrealloc_vector.c",
             "xregcomp.c",
         },
-        .flags = &flags,
+        .flags = &(flags ++ .{
+            b.fmt("-DENABLE_IFPLUGD={d}", .{@as(u1, if (ch.inner.IFPLUGD) 1 else 0)}),
+            b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{@as(u1, if (ch.inner.FEATURE_MDEV_DAEMON) 1 else 0)}),
+            b.fmt("-DENABLE_UEVENT={d}", .{@as(u1, if (ch.inner.UEVENT) 1 else 0)}),
+        }),
     });
 
     const libbb = b.addLibrary(.{

@@ -302,6 +302,7 @@ pub fn ConfigHeader(comptime self: KConfig) type {
         field_attrs[idx] = .{};
     }
     const fields = self.options.len - invalid_fields;
+
     const T = @Struct(
         .auto,
         null,
@@ -309,14 +310,13 @@ pub fn ConfigHeader(comptime self: KConfig) type {
         field_types[0..fields],
         field_attrs[0..fields],
     );
-
     return struct {
         pub const InnerType = T;
         pub const FieldCount = self.options.len;
-        inner: T,
+        inner: InnerType,
         pub fn apply(b: *std.Build) @This() {
             @setEvalBranchQuota(2 * FieldCount);
-            var inner: T = undefined;
+            var inner: InnerType = undefined;
             inline for (self.options) |option| {
                 switch (option.type) {
                     .BOOL => {
