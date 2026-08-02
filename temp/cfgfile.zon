@@ -1,0 +1,12 @@
+.{
+    .FEATURE_INDIVIDUAL = false,
+    .FEATURE_MDEV_DAEMON = false,
+    .FEATURE_SH_EMBEDDED_SCRIPTS = false,
+    .FEATURE_SYSLOG_INFO = false,
+    .INSTALL_APPLET_SYMLINKS = false,
+    .ACPID = false,
+    .PS = false,
+    .TEST = false,
+    .XARGS = false,
+    .XXD = false,
+}

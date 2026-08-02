@@ -276,48 +276,74 @@ pub const Wip = struct {
     }
 };
 
-pub fn ConfigHeader(comptime self: KConfig) type {
-    @setEvalBranchQuota(2 * self.options.len);
-    comptime var field_names: [self.options.len][]const u8 = undefined;
-    comptime var field_types: [self.options.len]type = undefined;
-    comptime var field_attrs: [self.options.len]std.builtin.Type.Struct.FieldAttributes = undefined;
-    comptime var invalid_fields: usize = 0;
-    for (self.options, 0..) |option, i| {
-        const idx = i - invalid_fields;
-        field_names[idx] = switch (option.type) {
-            .BOOL => option.name,
-            .STRING => option.name,
-            .INT => option.name,
-            else => {
-                invalid_fields += 1;
-                continue;
-            },
-        };
-        field_types[idx] = switch (option.type) {
-            .BOOL => bool,
-            .STRING => []const u8,
-            .INT => i64,
-            else => {},
-        };
-        field_attrs[idx] = .{};
-    }
-    const fields = self.options.len - invalid_fields;
+pub const ZigType = struct {
+    cfg: KConfig,
+    pub fn format(self: @This(), w: *std.Io.Writer) !void {
+        var invalid_fields: usize = 0;
 
-    const T = @Struct(
-        .auto,
-        null,
-        field_names[0..fields],
-        field_types[0..fields],
-        field_attrs[0..fields],
-    );
+        for (self.cfg.options) |option| {
+            const typename = switch (option.type) {
+                .BOOL => "bool",
+                .STRING => "[]const u8",
+                .INT => "i64",
+                else => {
+                    invalid_fields += 1;
+                    continue;
+                },
+            };
+            const opt_str = if (option.default == null) "?" else "";
+            try w.print("{s}: {s}{s}", .{ option.name, opt_str, typename });
+
+            if (option.default) |default| {
+                switch (default) {
+                    .BOOL => |def| try w.print(" = {},\n", .{def}),
+                    .STRING => |def| try w.print(" = \"{f}\",\n", .{std.zig.fmtString(def)}),
+                    .INT => |def| try w.print(" = {d},\n", .{def}),
+                    else => {},
+                }
+            } else {
+                try w.print(" = null,\n", .{});
+            }
+        }
+        try w.print("pub const field_count = {d};\n", .{self.cfg.options.len - invalid_fields});
+    }
+};
+
+pub fn ConfigHeader(T: type, comptime kconfig: KConfig) type {
     return struct {
         pub const InnerType = T;
-        pub const FieldCount = self.options.len;
+        pub const FieldCount: usize = std.meta.fieldNames(T).len;
         inner: InnerType,
+
+        pub fn fromZonFile(b: *std.Build, path: []const u8) @This() {
+            @setEvalBranchQuota(10000 * FieldCount);
+            const bytes = std.Io.Dir.cwd().readFileAllocOptions(
+                b.graph.io,
+                path,
+                b.allocator,
+                .unlimited,
+                .@"1",
+                0,
+            ) catch @panic("WTF");
+            var diag: std.zon.parse.Diagnostics = .{};
+            return .{
+                .inner = std.zon.parse.fromSliceAlloc(
+                    InnerType,
+                    b.allocator,
+                    bytes,
+                    &diag,
+                    .{},
+                ) catch {
+                    std.log.err("config parse: {f}", .{diag});
+                    @panic("WTF2");
+                },
+            };
+        }
+
         pub fn apply(b: *std.Build) @This() {
             @setEvalBranchQuota(2 * FieldCount);
             var inner: InnerType = undefined;
-            inline for (self.options) |option| {
+            inline for (kconfig.options) |option| {
                 switch (option.type) {
                     .BOOL => {
                         const option_name = option.name;

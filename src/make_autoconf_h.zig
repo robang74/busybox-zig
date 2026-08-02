@@ -1,6 +1,6 @@
 const std = @import("std");
 const KConfig = @import("KConfig.zig");
-const ConfigHeader = KConfig.ConfigHeader(@import("BBConfig.zon"));
+const ConfigHeader = KConfig.ConfigHeader(@import("BBConfig.zig"), @import("BBConfig.zon"));
 
 const usage =
     \\usage: gen_applet_sh <output_filepath> <input_base_path> [<input> <value>]
@@ -126,7 +126,42 @@ pub fn main(init: std.process.Init) !void {
                     field_name,
                 });
             },
-            else => @compileError("Unexpeced type: " ++ @typeName(T)),
+            ?bool => {
+                if (value != null and value.? == true) {
+                    try output.print(
+                        \\#define CONFIG_{s} 1
+                        \\#define ENABLE_{s} 1
+                        \\#ifdef MAKE_SUID
+                        \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+                        \\#else
+                        \\# define IF_{s}(...) __VA_ARGS__
+                        \\#endif
+                        \\#define IF_NOT_{s}(...)
+                        \\
+                    , .{
+                        field_name,
+                        field_name,
+                        field_name,
+                        field_name,
+                        field_name,
+                        field_name,
+                    });
+                } else {
+                    try output.print(
+                        \\#undef CONFIG_{s}
+                        \\#define ENABLE_{s} 0
+                        \\#define IF_{s}(...)
+                        \\#define IF_NOT_{s}(...) __VA_ARGS__
+                        \\
+                    , .{
+                        field_name,
+                        field_name,
+                        field_name,
+                        field_name,
+                    });
+                }
+            },
+            else => @compileError("Field: " ++ field_name ++ " Unexpeced type: " ++ @typeName(T)),
         }
     }
 

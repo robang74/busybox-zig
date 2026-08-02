@@ -2,8 +2,7 @@ const std = @import("std");
 const Build = std.Build;
 const KConfig = @import("src/KConfig.zig");
 const bb_config: KConfig = @import("src/BBConfig.zon");
-
-const ConfigHeader = bb_config.ConfigHeader();
+const ConfigHeader = KConfig.ConfigHeader(@import("src/BBConfig.zig"), bb_config);
 
 pub fn build(b: *Build) void {
     const target = b.standardTargetOptions(.{});
@@ -14,10 +13,22 @@ pub fn build(b: *Build) void {
     const update_src_step = b.addUpdateSourceFiles();
     update_src.dependOn(&update_src_step.step);
 
+    if (b.option(bool, "regenerate-config", "") orelse false) {
+        const t_str = b.fmt("{f}\n", .{
+            KConfig.ZigType{ .cfg = bb_config },
+        });
+        update_src_step.addBytesToSource(t_str, "src/BBConfig.zig");
+        b.default_step.dependOn(update_src);
+        return;
+    }
+
     const headers = b.step("headers", "install generated headers");
 
     const use_generated_autoconf = b.option(bool, "USE_GENERATED_AUTOCONF", "") orelse false;
-    const ch = ConfigHeader.apply(b);
+    const ch = if (b.option([]const u8, "cfgfile", "")) |cfgfile|
+        ConfigHeader.fromZonFile(b, cfgfile)
+    else
+        ConfigHeader.apply(b);
 
     const make_autoconf_h = b.addExecutable(.{
         .name = "make_autoconf_h",
@@ -95,7 +106,10 @@ pub fn build(b: *Build) void {
         applet_h_run.addDirectoryArg(busybox_dep.path(bbpath));
     }
 
-    _ = h_wf.addCopyFile(autoconf_if, "include/autoconf_if.h");
+    if (!use_generated_autoconf) {
+        _ = h_wf.addCopyFile(autoconf_if, "include/autoconf_if.h");
+    }
+
     headers.dependOn(&b.addInstallHeaderFile(autoconf_if, "autoconf_if.h").step);
     update_src_step.addCopyFileToSource(kconfig_zon, "src/BBConfig.zon");
 
