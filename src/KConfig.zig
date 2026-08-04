@@ -276,6 +276,86 @@ pub const Wip = struct {
     }
 };
 
+pub const Map = std.array_hash_map.String(OptValue);
+
+pub const JsonMap = std.json.ArrayHashMap(OptValue);
+
+pub fn mapFormatJson(map: Map) JsonMap {
+    return .{
+        .map = map,
+    };
+}
+
+pub fn addMap(self: @This(), b: *std.Build) Map {
+    var map: Map = Map.init(b.allocator, &.{}, &.{}) catch @panic("OOM");
+    for (self.options) |option| {
+        switch (option.type) {
+            .BOOL => {
+                const option_name = option.name;
+                const value = if (option.default) |default|
+                    b.option(bool, option.name, option.help) orelse default.BOOL
+                else
+                    b.option(bool, option.name, option.help) orelse false;
+                map.put(b.allocator, option_name, .{ .BOOL = value }) catch @panic("OOM");
+            },
+            .STRING => {
+                const option_name = option.name;
+                const default = if (option.default) |default| default.STRING else "";
+                const value = b.option([]const u8, option.name, option.help) orelse default;
+                map.put(b.allocator, option_name, .{ .STRING = value }) catch @panic("OOM");
+            },
+            .INT => {
+                const option_name = option.name;
+                const default = if (option.default) |default| default.INT else 0;
+                const value = b.option(i64, option.name, option.help) orelse default;
+                map.put(b.allocator, option_name, .{ .INT = value }) catch @panic("OOM");
+            },
+            else => continue,
+        }
+    }
+    return map;
+}
+
+pub fn fromJsonFile(self: @This(), b: *std.Build, path: []const u8) Map {
+    const bytes = std.Io.Dir.cwd().readFileAllocOptions(
+        b.graph.io,
+        path,
+        b.allocator,
+        .unlimited,
+        .@"1",
+        null,
+    ) catch @panic("WTF");
+    const config = std.json.parseFromSliceLeaky(
+        JsonMap,
+        b.allocator,
+        bytes,
+        .{
+            .ignore_unknown_fields = true,
+        },
+    ) catch @panic("WTF2");
+
+    var map: Map = Map.init(b.allocator, &.{}, &.{}) catch @panic("OOM");
+    for (self.options) |option| {
+        const default_value: OptValue = if (option.default) |default| default else switch (option.type) {
+            .BOOL => .{ .BOOL = false },
+            .STRING => .{ .STRING = "" },
+            .INT => .{ .INT = 0 },
+            else => continue,
+        };
+        map.put(b.allocator, option.name, default_value) catch @panic("OOM");
+    }
+    var iter = config.map.iterator();
+    while (iter.next()) |entry| {
+        const gop = map.getOrPut(b.allocator, entry.key_ptr.*) catch @panic("OOM");
+        if (!gop.found_existing) {
+            std.log.err("option not found: {s}", .{entry.key_ptr.*});
+            @panic("UnknownOption");
+        }
+        gop.value_ptr.* = entry.value_ptr.*;
+    }
+    return map;
+}
+
 pub const ZigType = struct {
     cfg: KConfig,
     pub fn format(self: @This(), w: *std.Io.Writer) !void {

@@ -1,0 +1,80 @@
+{
+    "FEATURE_INDIVIDUAL": {
+        "BOOL": false
+    },
+    "FEATURE_MDEV_DAEMON": {
+        "BOOL": false
+    },
+    "FEATURE_SH_EMBEDDED_SCRIPTS": {
+        "BOOL": false
+    },
+    "FEATURE_SYSLOG_INFO": {
+        "BOOL": false
+    },
+    "INSTALL_APPLET_SYMLINKS": {
+        "BOOL": false
+    },
+    "ACPID": {
+        "BOOL": false
+    },
+    "PS": {
+        "BOOL": false
+    },
+    "TEST": {
+        "BOOL": false
+    },
+    "XARGS": {
+        "BOOL": false
+    },
+    "WC": {
+        "BOOL": false
+    },
+    "WHOAMI": {
+        "BOOL": false
+    },
+    "WGET": {
+        "BOOL": false
+    },
+    "WATCHDOG": {
+        "BOOL": false
+    },
+    "UUENCODE": {
+        "BOOL": false
+    },
+    "XXD": {
+        "BOOL": false
+    },
+    "WATCH": {
+        "BOOL": false
+    },
+    "UMOUNT": {
+        "BOOL": false
+    },
+    "MOUNT": {
+        "BOOL": false
+    },
+    "VI": {
+        "BOOL": false
+    },
+    "WALL": {
+        "BOOL": false
+    },
+    "VLOCK": {
+        "BOOL": false
+    },
+    "ED": {
+        "BOOL": false
+    },
+    "ZCIP": {
+        "BOOL": false
+    },
+    "USLEEP": {
+        "BOOL": false
+    },
+    "WHOIS": {
+        "BOOL": false
+    },
+    "VOLNAME": {
+        "BOOL": false
+    }
+}

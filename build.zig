@@ -26,9 +26,9 @@ pub fn build(b: *Build) void {
 
     const use_generated_autoconf = b.option(bool, "USE_GENERATED_AUTOCONF", "") orelse false;
     const ch = if (b.option([]const u8, "cfgfile", "")) |cfgfile|
-        ConfigHeader.fromZonFile(b, cfgfile)
+        bb_config.fromJsonFile(b, cfgfile)
     else
-        ConfigHeader.apply(b);
+        bb_config.addMap(b);
 
     const make_autoconf_h = b.addExecutable(.{
         .name = "make_autoconf_h",
@@ -40,7 +40,7 @@ pub fn build(b: *Build) void {
     });
     const make_autoconf_run = b.addRunArtifact(make_autoconf_h);
     const autoconf_h = make_autoconf_run.addOutputFileArg("autoconf_inner.h");
-    make_autoconf_run.addArg(b.fmt("{f}", .{ch}));
+    make_autoconf_run.addArg(b.fmt("{f}", .{std.json.fmt(KConfig.mapFormatJson(ch), .{})}));
     headers.dependOn(&b.addInstallHeaderFile(autoconf_h, "autoconf_inner_generated.h").step);
 
     const h_wf = b.addWriteFiles();
@@ -919,9 +919,9 @@ pub fn build(b: *Build) void {
             "xregcomp.c",
         },
         .flags = &(flags ++ .{
-            b.fmt("-DENABLE_IFPLUGD={d}", .{@as(u1, if (ch.inner.IFPLUGD) 1 else 0)}),
-            b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{@as(u1, if (ch.inner.FEATURE_MDEV_DAEMON) 1 else 0)}),
-            b.fmt("-DENABLE_UEVENT={d}", .{@as(u1, if (ch.inner.UEVENT) 1 else 0)}),
+            b.fmt("-DENABLE_IFPLUGD={d}", .{@as(u1, if (ch.get("IFPLUGD").?.BOOL) 1 else 0)}),
+            b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{@as(u1, if (ch.get("FEATURE_MDEV_DAEMON").?.BOOL) 1 else 0)}),
+            b.fmt("-DENABLE_UEVENT={d}", .{@as(u1, if (ch.get("UEVENT").?.BOOL) 1 else 0)}),
         }),
     });
 

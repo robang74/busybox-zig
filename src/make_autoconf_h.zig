@@ -1,6 +1,5 @@
 const std = @import("std");
 const KConfig = @import("KConfig.zig");
-const ConfigHeader = KConfig.ConfigHeader(@import("BBConfig.zig"), @import("BBConfig.zon"));
 
 const usage =
     \\usage: gen_applet_sh <output_filepath> <input_base_path> [<input> <value>]
@@ -22,9 +21,8 @@ pub fn main(init: std.process.Init) !void {
     const output_path = args[1];
     const config_arg = args[2];
 
-    @setEvalBranchQuota(4 * ConfigHeader.FieldCount);
     const config = try std.json.parseFromSliceLeaky(
-        ConfigHeader,
+        KConfig.JsonMap,
         arena,
         config_arg,
         .{},
@@ -45,11 +43,11 @@ pub fn main(init: std.process.Init) !void {
         \\
     , .{@src().file});
 
-    inline for (comptime std.meta.fieldNames(ConfigHeader.InnerType)) |field_name| {
-        const T = @FieldType(ConfigHeader.InnerType, field_name);
-        const value = @field(config.inner, field_name);
-        switch (T) {
-            bool => {
+    var iter = config.map.iterator();
+    while (iter.next()) |entry| {
+        const field_name = entry.key_ptr.*;
+        switch (entry.value_ptr.*) {
+            .BOOL => |value| {
                 if (value) {
                     try output.print(
                         \\#define CONFIG_{s} 1
@@ -84,7 +82,7 @@ pub fn main(init: std.process.Init) !void {
                     });
                 }
             },
-            []const u8 => {
+            .STRING => |value| {
                 try output.print(
                     \\#define CONFIG_{s} "{s}"
                     \\#define ENABLE_{s} 1
@@ -105,7 +103,7 @@ pub fn main(init: std.process.Init) !void {
                     field_name,
                 });
             },
-            i64 => {
+            .INT => |value| {
                 try output.print(
                     \\#define CONFIG_{s} {d}
                     \\#define ENABLE_{s} 1
@@ -126,42 +124,10 @@ pub fn main(init: std.process.Init) !void {
                     field_name,
                 });
             },
-            ?bool => {
-                if (value != null and value.? == true) {
-                    try output.print(
-                        \\#define CONFIG_{s} 1
-                        \\#define ENABLE_{s} 1
-                        \\#ifdef MAKE_SUID
-                        \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
-                        \\#else
-                        \\# define IF_{s}(...) __VA_ARGS__
-                        \\#endif
-                        \\#define IF_NOT_{s}(...)
-                        \\
-                    , .{
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                    });
-                } else {
-                    try output.print(
-                        \\#undef CONFIG_{s}
-                        \\#define ENABLE_{s} 0
-                        \\#define IF_{s}(...)
-                        \\#define IF_NOT_{s}(...) __VA_ARGS__
-                        \\
-                    , .{
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                    });
-                }
+            else => {
+                std.log.err("unexpected tag: {any}", .{entry.value_ptr.*});
+                return error.UnexpextedType;
             },
-            else => @compileError("Field: " ++ field_name ++ " Unexpeced type: " ++ @typeName(T)),
         }
     }
 
