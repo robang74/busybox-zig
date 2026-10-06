@@ -1,8 +1,18 @@
+//! Runtime autoconf C header file generator.
+//!
+//! Generates `autoconf_inner.h` dynamically at runtime by iterating over the active configuration
+//! map (`KConfig.JsonMap`).
+//!
+//! For each option:
+//! - Defines `CONFIG_<NAME>` and `ENABLE_<NAME>` as 1 (when enabled) or undefined / 0 (when disabled).
+//! - Defines conditionally-expanded macros `IF_<NAME>(...)` and `IF_NOT_<NAME>(...)` for inline C guards.
+//! - Avoids compile-time branch quota limits and slowdowns by performing all formatting iteratively at runtime.
+
 const std = @import("std");
 const KConfig = @import("KConfig.zig");
 
 const usage =
-    \\usage: gen_applet_sh <output_filepath> <input_base_path> [<input> <value>]
+    \\usage: make_autoconf_h <output_filepath> <json_config_string>
     \\
 ;
 
@@ -124,13 +134,79 @@ pub fn main(init: std.process.Init) !void {
                     field_name,
                 });
             },
-            else => {
-                std.log.err("unexpected tag: {any}", .{entry.value_ptr.*});
-                return error.UnexpextedType;
+            .HEX => |value| {
+                try output.print(
+                    \\#define CONFIG_{s} 0x{s}
+                    \\#define ENABLE_{s} 1
+                    \\#ifdef MAKE_SUID
+                    \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+                    \\#else
+                    \\# define IF_{s}(...) __VA_ARGS__
+                    \\#endif
+                    \\#define IF_NOT_{s}(...)
+                    \\
+                , .{
+                    field_name,
+                    value,
+                    field_name,
+                    field_name,
+                    field_name,
+                    field_name,
+                    field_name,
+                });
+            },
+            .TRISTATE => |tri| {
+                if (tri == .yes) {
+                    try output.print(
+                        \\#define CONFIG_{s} 1
+                        \\#define ENABLE_{s} 1
+                        \\#ifdef MAKE_SUID
+                        \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+                        \\#else
+                        \\# define IF_{s}(...) __VA_ARGS__
+                        \\#endif
+                        \\#define IF_NOT_{s}(...)
+                        \\
+                    , .{
+                        field_name,
+                        field_name,
+                        field_name,
+                        field_name,
+                        field_name,
+                        field_name,
+                    });
+                } else {
+                    try output.print(
+                        \\#undef CONFIG_{s}
+                        \\#define ENABLE_{s} 0
+                        \\#define IF_{s}(...)
+                        \\#define IF_NOT_{s}(...) __VA_ARGS__
+                        \\
+                    , .{
+                        field_name,
+                        field_name,
+                        field_name,
+                        field_name,
+                    });
+                }
+            },
+            .UNKNOWN => {
+                try output.print(
+                    \\#undef CONFIG_{s}
+                    \\#define ENABLE_{s} 0
+                    \\#define IF_{s}(...)
+                    \\#define IF_NOT_{s}(...) __VA_ARGS__
+                    \\
+                , .{
+                    field_name,
+                    field_name,
+                    field_name,
+                    field_name,
+                });
             },
         }
     }
 
-    try output.print("#endif /* AUTOCONF_INNER_H */", .{});
+    try output.print("#endif /* AUTOCONF_INNER_H */\n", .{});
     try output.flush();
 }
