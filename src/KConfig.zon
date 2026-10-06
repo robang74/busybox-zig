@@ -453,7 +453,7 @@
             .prompt = "cttyhack (2.7 kb)",
             .default = .{ .BOOL = true },
             .menu = 19,
-            .help = "One common problem reported on the mailing list is the \"can't\naccess tty; job control turned off\" error message, which typically\nappears when one tries to use a shell with stdin/stdout on\n/dev/console.\nThis device is special - it cannot be a controlling tty.\n\nThe proper solution is to use the correct device instead of\n/dev/console.\n\ncttyhack provides a \"quick and dirty\" solution to this problem.\nIt analyzes stdin with various ioctls, trying to determine whether\nit is a /dev/ttyN or /dev/ttySN (virtual terminal or serial line).\nOn Linux it also checks sysfs for a pointer to the active console.\nIf cttyhack is able to find the real console device, it closes\nstdin/out/err and reopens that device.\nThen it executes the given program. Opening the device will make\nthat device a controlling tty. This may require cttyhack\nto be a session leader.\n\nExample for /etc/inittab (for busybox init):\n\n::respawn:/bin/cttyhack /bin/sh\n\nStarting an interactive shell from boot shell script:\n\nsetsid cttyhack sh\n\nGiving controlling tty to shell running with PID 1:\n\n\nWithout cttyhack, you need to know exact tty name,\nand do something like this:\n\n\nStarting getty on a controlling tty from a shell script:\n\n\n\n",
+            .help = "One common problem reported on the mailing list is the \"can't\naccess tty; job control turned off\" error message, which typically\nappears when one tries to use a shell with stdin/stdout on\n/dev/console.\nThis device is special - it cannot be a controlling tty.\n\nThe proper solution is to use the correct device instead of\n/dev/console.\n\ncttyhack provides a \"quick and dirty\" solution to this problem.\nIt analyzes stdin with various ioctls, trying to determine whether\nit is a /dev/ttyN or /dev/ttySN (virtual terminal or serial line).\nOn Linux it also checks sysfs for a pointer to the active console.\nIf cttyhack is able to find the real console device, it closes\nstdin/out/err and reopens that device.\nThen it executes the given program. Opening the device will make\nthat device a controlling tty. This may require cttyhack\nto be a session leader.\n\nExample for /etc/inittab (for busybox init):\n\n::respawn:/bin/cttyhack /bin/sh\n\nStarting an interactive shell from boot shell script:\n\nsetsid cttyhack sh\n\nGiving controlling tty to shell running with PID 1:\n\n\nWithout cttyhack, you need to know exact tty name,\nand do something like this:\n\n\nStarting getty on a controlling tty from a shell script:\n\n",
         },
         .{
             .name = "CUT",
@@ -959,7 +959,7 @@
             .default = .{ .BOOL = true },
             .menu = 6,
             .depdendencies = .{.{ .option = "AWK" }},
-            .help = "Enable a few features from gawk:\n* command line option -e AWK_PROGRAM\n* simultaneous use of -f and -e on the command line.\nThis enables the use of awk library files.\nExample: awk -f mylib.awk -e '{print myfunction($1);}' ...\n\n",
+            .help = "Enable a few features from gawk:\n* command line option -e AWK_PROGRAM\n* simultaneous use of -f and -e on the command line.\nThis enables the use of awk library files.\nExample: awk -f mylib.awk -e '{print myfunction($1);}' ...\n",
         },
         .{
             .name = "FEATURE_AWK_LIBM",
@@ -1015,7 +1015,7 @@
             .default = .{ .BOOL = true },
             .menu = 8,
             .depdendencies = .{.{ .option = "BOOTCHARTD" }},
-            .help = "Enable reading and parsing of $PWD/bootchartd.conf\nand /etc/bootchartd.conf files.\n\n",
+            .help = "Enable reading and parsing of $PWD/bootchartd.conf\nand /etc/bootchartd.conf files.\n",
         },
         .{
             .name = "FEATURE_BRCTL_FANCY",
@@ -1682,7 +1682,7 @@
             .prompt = "Use the definitions of SIGRTMIN/SIGRTMAX provided by libc",
             .default = .{ .BOOL = true },
             .depdendencies = .{.{ .option = "FEATURE_RTMINMAX" }},
-            .help = "Some C libraries reserve a few real-time signals for internal\nuse, and adjust the values of SIGRTMIN/SIGRTMAX seen by\napplications accordingly. Saying yes here means that a signal\nname RTMIN+n will be interpreted according to the libc definition\nof SIGRTMIN, and not the raw definition provided by the kernel.\nThis behavior matches \"kill -l RTMIN+n\" from bash.\n",
+            .help = "Some C libraries reserve a few real-time signals for internal\nuse, and adjust the values of SIGRTMIN/SIGRTMAX seen by\napplications accordingly. Saying yes here means that a signal\nname RTMIN+n will be interpreted according to the libc definition\nof SIGRTMIN, and not the raw definition provided by the kernel.\nThis behavior matches \"kill -l RTMIN+n\" from bash.\n\n",
         },
         .{
             .name = "FEATURE_SEAMLESS_BZ2",
@@ -2239,7 +2239,7 @@
             .type = .BOOL,
             .prompt = "Enable fractional duration arguments",
             .default = .{ .BOOL = true },
-            .help = "Allow sleep N.NNN, top -d N.NNN etc.\n\n",
+            .help = "Allow sleep N.NNN, top -d N.NNN etc.\n",
         },
         .{
             .name = "FLOCK",
@@ -2396,7 +2396,7 @@
             .default = .{ .BOOL = true },
             .menu = 10,
             .selects = .{"FEATURE_SYSLOG"},
-            .help = "getty lets you log in on a tty. It is normally invoked by init.\n\nNote that you can save a few bytes by disabling it and\nusing login applet directly.\nIf you need to reset tty attributes before calling login,\nthis script approximates getty:\n\nexec </dev/$1 >/dev/$1 2>&1 || exit 1\nreset\nstty sane; stty ispeed 38400; stty ospeed 38400\nprintf \"%s login: \" \"`hostname`\"\nread -r login\nexec /bin/login \"$login\"\n\n",
+            .help = "getty lets you log in on a tty. It is normally invoked by init.\n\nNote that you can save a few bytes by disabling it and\nusing login applet directly.\nIf you need to reset tty attributes before calling login,\nthis script approximates getty:\n\nexec </dev/$1 >/dev/$1 2>&1 || exit 1\nreset\nstty sane; stty ispeed 38400; stty ospeed 38400\nprintf \"%s login: \" \"`hostname`\"\nread -r login\nexec /bin/login \"$login\"\n",
         },
         .{
             .name = "GREP",
@@ -3389,7 +3389,7 @@
             .default = .{ .BOOL = true },
             .menu = 20,
             .depdendencies = .{.{ .option = "KLOGD" }},
-            .help = "The klogd applet supports two interfaces for reading\nkernel messages. Linux provides the klogctl() interface\nwhich allows reading messages from the kernel ring buffer\nindependently from the file system.\n\nIf you answer 'N' here, klogd will use the more portable\napproach of reading them from /proc or a device node.\nHowever, this method requires the file to be available.\n\nIf in doubt, say 'Y'.\n\n",
+            .help = "The klogd applet supports two interfaces for reading\nkernel messages. Linux provides the klogctl() interface\nwhich allows reading messages from the kernel ring buffer\nindependently from the file system.\n\nIf you answer 'N' here, klogd will use the more portable\napproach of reading them from /proc or a device node.\nHowever, this method requires the file to be available.\n\nIf in doubt, say 'Y'.\n",
         },
         .{
             .name = "LAST",
@@ -3616,7 +3616,7 @@
             .default = .{ .BOOL = true },
             .menu = 8,
             .depdendencies = .{ .{ .option = "INIT" }, .{ .option = "LINUXRC" } },
-            .help = "When launched as PID 1 and after parsing its arguments, init\nwipes all the arguments but argv[0] and rewrites argv[0] to\ncontain only \"init\", so that its command line appears solely as\n\"init\" in tools such as ps.\nIf this option is set to Y, init will keep its original behavior,\notherwise, all the arguments including argv[0] will be preserved,\nbe they parsed or ignored by init.\nThe original command-line used to launch init can then be\nretrieved in /proc/1/cmdline on Linux, for example.\n",
+            .help = "When launched as PID 1 and after parsing its arguments, init\nwipes all the arguments but argv[0] and rewrites argv[0] to\ncontain only \"init\", so that its command line appears solely as\n\"init\" in tools such as ps.\nIf this option is set to Y, init will keep its original behavior,\notherwise, all the arguments including argv[0] will be preserved,\nbe they parsed or ignored by init.\nThe original command-line used to launch init can then be\nretrieved in /proc/1/cmdline on Linux, for example.\n\n",
         },
         .{
             .name = "FEATURE_INIT_QUIET",
@@ -4455,7 +4455,7 @@
             .default = .{ .BOOL = true },
             .menu = 13,
             .depdendencies = .{ .{ .option = "LSMOD" }, .{ .option = "MODPROBE_SMALL", .negated = true } },
-            .help = "This option makes output format of lsmod adjusted to\nthe format of module-init-tools for Linux kernel 2.6.\nIncreases size somewhat.\n\n",
+            .help = "This option makes output format of lsmod adjusted to\nthe format of module-init-tools for Linux kernel 2.6.\nIncreases size somewhat.\n",
         },
         .{
             .name = "FEATURE_MODPROBE_BLACKLIST",
@@ -4519,7 +4519,7 @@
             .prompt = "more (7.2 kb)",
             .default = .{ .BOOL = true },
             .menu = 21,
-            .help = "more is a simple utility which allows you to read text one screen\nsized page at a time. If you want to read text that is larger than\nthe screen, and you are using anything faster than a 300 baud modem,\nyou will probably find this utility very helpful. If you don't have\nany need to reading text files, you can leave this disabled.\n\n",
+            .help = "more is a simple utility which allows you to read text one screen\nsized page at a time. If you want to read text that is larger than\nthe screen, and you are using anything faster than a 300 baud modem,\nyou will probably find this utility very helpful. If you don't have\nany need to reading text files, you can leave this disabled.\n",
         },
         .{
             .name = "MOUNT",
@@ -5081,7 +5081,7 @@
             .prompt = "pipe_progress (576 bytes)",
             .default = .{ .BOOL = true },
             .menu = 4,
-            .help = "Display a dot to indicate pipe activity.\n\n",
+            .help = "Display a dot to indicate pipe activity.\n",
         },
         .{
             .name = "PIVOT_ROOT",
@@ -5097,7 +5097,7 @@
             .prompt = "pkill (7.8 kb)",
             .default = .{ .BOOL = true },
             .menu = 16,
-            .help = "Send signals to processes by name.\n\n",
+            .help = "Send signals to processes by name.\n",
         },
         .{
             .name = "PMAP",
@@ -5437,7 +5437,7 @@
             .prompt = "resume (3.6 kb)",
             .default = .{ .BOOL = true },
             .menu = 9,
-            .help = "Resume from saved \"suspend-to-disk\" image\n\n",
+            .help = "Resume from saved \"suspend-to-disk\" image\n",
         },
         .{
             .name = "REV",
@@ -5453,7 +5453,7 @@
             .prompt = "rfkill (4.4 kb)",
             .default = .{ .BOOL = false },
             .menu = 12,
-            .help = "Enable/disable wireless devices.\n\nrfkill list : list all wireless devices\nrfkill list bluetooth : list all bluetooth devices\nrfkill list 1 : list device corresponding to the given index\nrfkill block|unblock wlan : block/unblock all wlan(wifi) devices\n\n\n",
+            .help = "Enable/disable wireless devices.\n\nrfkill list : list all wireless devices\nrfkill list bluetooth : list all bluetooth devices\nrfkill list 1 : list device corresponding to the given index\nrfkill block|unblock wlan : block/unblock all wlan(wifi) devices\n\n",
         },
         .{
             .name = "RM",
@@ -5477,7 +5477,7 @@
             .prompt = "rmmod (3.5 kb)",
             .default = .{ .BOOL = true },
             .menu = 13,
-            .help = "rmmod is used to unload specified modules from the kernel.\n",
+            .help = "rmmod is used to unload specified modules from the kernel.\n\n",
         },
         .{
             .name = "FEATURE_2_4_MODULES",
@@ -5636,7 +5636,7 @@
             .prompt = "run-init (8 kb)",
             .default = .{ .BOOL = true },
             .menu = 9,
-            .help = "The run-init utility is used from initramfs to select a new\nroot device. Under initramfs, you have to use this instead of\npivot_root.\n\nBooting with initramfs extracts a gzipped cpio archive into rootfs\n(which is a variant of ramfs/tmpfs). Because rootfs can't be moved\nor unmounted, pivot_root will not work from initramfs. Instead,\nrun-init deletes everything out of rootfs (including itself),\ndoes a mount --move that overmounts rootfs with the new root, and\nthen execs the specified init program.\n\nutil-linux has a similar tool, switch-root.\nrun-init differs by also having a \"-d CAPS_TO_DROP\" option.\n",
+            .help = "The run-init utility is used from initramfs to select a new\nroot device. Under initramfs, you have to use this instead of\npivot_root.\n\nBooting with initramfs extracts a gzipped cpio archive into rootfs\n(which is a variant of ramfs/tmpfs). Because rootfs can't be moved\nor unmounted, pivot_root will not work from initramfs. Instead,\nrun-init deletes everything out of rootfs (including itself),\ndoes a mount --move that overmounts rootfs with the new root, and\nthen execs the specified init program.\n\nutil-linux has a similar tool, switch-root.\nrun-init differs by also having a \"-d CAPS_TO_DROP\" option.\n\n",
         },
         .{
             .name = "RUN_PARTS",
@@ -5861,7 +5861,7 @@
             .default = .{ .BOOL = false },
             .menu = 18,
             .depdendencies = .{.{ .option = "SELINUX" }},
-            .help = "Enable support to modify the mode SELinux is running in.\n\n",
+            .help = "Enable support to modify the mode SELinux is running in.\n",
         },
         .{
             .name = "SETFATTR",
@@ -5990,7 +5990,7 @@
             .default = .{ .BOOL = false },
             .menu = 18,
             .depdendencies = .{.{ .option = "SELINUX" }},
-            .help = "Enable support for change boolean.\nsemanage and -P option is not supported yet.\n",
+            .help = "Enable support for change boolean.\nsemanage and -P option is not supported yet.\n\n",
         },
         .{
             .name = "SETSERIAL",
@@ -6232,7 +6232,7 @@
             .prompt = "showkey (4.9 kb)",
             .default = .{ .BOOL = true },
             .menu = 2,
-            .help = "Shows keys pressed.\n",
+            .help = "Shows keys pressed.\n\n",
         },
         .{
             .name = "SHOW_USAGE",
@@ -7075,7 +7075,7 @@
             .prompt = "softlimit (4.7 kb)",
             .default = .{ .BOOL = true },
             .menu = 17,
-            .help = "Sets soft resource limits as specified by options\n\n",
+            .help = "Sets soft resource limits as specified by options\n",
         },
         .{
             .name = "SORT",
@@ -7341,7 +7341,7 @@
             .prompt = "svlogd (16 kb)",
             .default = .{ .BOOL = true },
             .menu = 17,
-            .help = "svlogd continuously reads log data from its standard input, optionally\nfilters log messages, and writes the data to one or more automatically\nrotated logs.\n",
+            .help = "svlogd continuously reads log data from its standard input, optionally\nfilters log messages, and writes the data to one or more automatically\nrotated logs.\n\n",
         },
         .{
             .name = "SVOK",
@@ -7466,7 +7466,7 @@
             .default = .{ .BOOL = true },
             .menu = 20,
             .depdendencies = .{.{ .option = "SYSLOGD" }},
-            .help = "When you enable this feature, the syslogd utility will\nwrite system log message to the Linux kernel's printk buffer.\nThis can be used as a smaller alternative to the syslogd IPC\nsupport, as klogd and logread aren't needed.\n\nNOTICE: Syslog facilities in log entries needs kernel 3.5+.\n",
+            .help = "When you enable this feature, the syslogd utility will\nwrite system log message to the Linux kernel's printk buffer.\nThis can be used as a smaller alternative to the syslogd IPC\nsupport, as klogd and logread aren't needed.\n\nNOTICE: Syslog facilities in log entries needs kernel 3.5+.\n\n",
         },
         .{
             .name = "FEATURE_REMOTE_LOG",
@@ -7646,7 +7646,7 @@
             .default = .{ .BOOL = false },
             .menu = 1,
             .depdendencies = .{ .{ .option = "TAR" }, .{ .option = "SELINUX" } },
-            .help = "With this option busybox supports restoring SELinux labels\nwhen extracting files from tar archives.\n\n",
+            .help = "With this option busybox supports restoring SELinux labels\nwhen extracting files from tar archives.\n",
         },
         .{
             .name = "FEATURE_TAR_TO_COMMAND",
@@ -8134,7 +8134,7 @@
             .prompt = "true (311 bytes)",
             .default = .{ .BOOL = true },
             .menu = 3,
-            .help = "true returns an exit code of TRUE (0).\n\n",
+            .help = "true returns an exit code of TRUE (0).\n",
         },
         .{
             .name = "TRUNCATE",
@@ -9013,7 +9013,7 @@
             .default = .{ .BOOL = true },
             .menu = 6,
             .depdendencies = .{.{ .option = "VI" }},
-            .help = "Enable more verbose reporting of the results of yank, change,\ndelete, undo and substitution commands.\n",
+            .help = "Enable more verbose reporting of the results of yank, change,\ndelete, undo and substitution commands.\n\n",
         },
         .{
             .name = "FEATURE_VI_WIN_RESIZE",
@@ -9039,7 +9039,7 @@
             .prompt = "vlock (18 kb)",
             .default = .{ .BOOL = true },
             .menu = 10,
-            .help = "Build the \"vlock\" applet which allows you to lock (virtual) terminals.\n\nNote that busybox binary must be setuid root for this applet to\nwork properly.\n",
+            .help = "Build the \"vlock\" applet which allows you to lock (virtual) terminals.\n\nNote that busybox binary must be setuid root for this applet to\nwork properly.\n\n",
         },
         .{
             .name = "VOLNAME",
@@ -9285,7 +9285,7 @@
             .default = .{ .BOOL = true },
             .menu = 21,
             .depdendencies = .{.{ .option = "FEATURE_UTMP" }},
-            .help = "Write a message to all users that are logged in.\n",
+            .help = "Write a message to all users that are logged in.\n\n",
         },
         .{
             .name = "WARN_SIMPLE_MSG",
@@ -9301,7 +9301,7 @@
             .prompt = "watch (5.2 kb)",
             .default = .{ .BOOL = true },
             .menu = 16,
-            .help = "watch is used to execute a program periodically, showing\noutput to the screen.\n",
+            .help = "watch is used to execute a program periodically, showing\noutput to the screen.\n\n",
         },
         .{
             .name = "WATCHDOG",
@@ -9318,7 +9318,7 @@
             .default = .{ .BOOL = false },
             .menu = 12,
             .depdendencies = .{.{ .option = "WATCHDOG" }},
-            .help = "When enabled, the watchdog device is opened and then immediately\nmagic-closed, before being opened a second time. This may be necessary\nfor some watchdog devices, but can cause spurious warnings in the\nkernel log if the nowayout feature is enabled. If this workaround\nis really needed for you machine to work properly, consider whether\nit should be fixed in the kernel driver instead. Even when disabled,\nthe behaviour is easily emulated with a \"printf 'V' > /dev/watchdog\"\nimmediately before starting the busybox watchdog daemon. Say n unless\nyou know that you absolutely need this.\n",
+            .help = "When enabled, the watchdog device is opened and then immediately\nmagic-closed, before being opened a second time. This may be necessary\nfor some watchdog devices, but can cause spurious warnings in the\nkernel log if the nowayout feature is enabled. If this workaround\nis really needed for you machine to work properly, consider whether\nit should be fixed in the kernel driver instead. Even when disabled,\nthe behaviour is easily emulated with a \"printf 'V' > /dev/watchdog\"\nimmediately before starting the busybox watchdog daemon. Say n unless\nyou know that you absolutely need this.\n\n",
         },
         .{
             .name = "WC",
@@ -9421,7 +9421,7 @@
             .prompt = "which (4 kb)",
             .default = .{ .BOOL = true },
             .menu = 4,
-            .help = "which is used to find programs in your PATH and\nprint out their pathnames.\n",
+            .help = "which is used to find programs in your PATH and\nprint out their pathnames.\n\n",
         },
         .{
             .name = "WHO",
@@ -9547,7 +9547,7 @@
             .prompt = "yes (1.5 kb)",
             .default = .{ .BOOL = true },
             .menu = 3,
-            .help = "yes is used to repeatedly output a specific string, or\nthe default string 'y'.\n",
+            .help = "yes is used to repeatedly output a specific string, or\nthe default string 'y'.\n\n",
         },
         .{
             .name = "ZCAT",
@@ -9590,7 +9590,7 @@
             .default = .{ .BOOL = true },
             .menu = 14,
             .selects = .{"FEATURE_SYSLOG"},
-            .help = "ZCIP provides ZeroConf IPv4 address selection, according to RFC 3927.\nIt's a daemon that allocates and defends a dynamically assigned\naddress on the 169.254/16 network, requiring no system administrator.\n\nSee http://www.zeroconf.org for further details, and \"zcip.script\"\nin the busybox examples.\n",
+            .help = "ZCIP provides ZeroConf IPv4 address selection, according to RFC 3927.\nIt's a daemon that allocates and defends a dynamically assigned\naddress on the 169.254/16 network, requiring no system administrator.\n\nSee http://www.zeroconf.org for further details, and \"zcip.script\"\nin the busybox examples.\n\n",
         },
     },
     .menus = .{

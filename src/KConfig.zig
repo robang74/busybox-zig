@@ -826,7 +826,7 @@ pub fn areDependenciesSatisfied(dependencies: []const Dependency, map: Map) bool
 
 /// Populates an active configuration map using `std.Build` options with sane defaults
 /// based on the selected target and prerequisite dependency constraints.
-pub fn addMap(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) Map {
+pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) Map {
     var map: Map = Map.init(b.allocator, &.{}, &.{}) catch @panic("OOM");
     var selected = std.StringHashMap(void).init(b.allocator);
     defer selected.deinit();

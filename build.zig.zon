@@ -7,6 +7,10 @@
             .url = "git+https://github.com/vda-linux/busybox_mirror?ref=1_37_0#be7d1b7b1701d225379bc1665487ed0871b592a5",
             .hash = "N-V-__8AAPeNnQASY6taHrShjUcWbCd52cRZDuwfeg8t6UBq",
         },
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c?ref=2.0.0#0da7a16c3235b935b82421646076e0657cda21f6",
+            .hash = "translate_c-2.0.0-Q_BUWltOBwA0229IE8wwSxxGzOxyRso3hvcb1nN8oJX_",
+        },
     },
     .paths = .{""},
     .fingerprint = 0x8507fae147510348,

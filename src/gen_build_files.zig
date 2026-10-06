@@ -2,6 +2,7 @@
 //!
 //! Generates:
 //! - `applet_insert.h`: injected into `include/applets.h`
+//! - `usage_insert.h`: injected into `include/usage.h`
 //! - `autoconf_if.h`: fallback `#define IF_*` macros
 //! - `Config.in`: concatenated master Kconfig file
 //! - `KConfig.zon`: serialized `KConfig` database containing all options (canonically sorted),
@@ -13,6 +14,7 @@ const KConfig = @import("KConfig.zig");
 const usage =
     \\usage: gen_build_files
     \\  --output-applets-h=<path>
+    \\  --output-usage-h=<path>
     \\  --output-autoconf-if=<path>
     \\  --output-config-in=<path>
     \\  --output-kconfig-zon=<path>
@@ -274,6 +276,7 @@ pub fn main(init: std.process.Init) !void {
     const cwd = std.Io.Dir.cwd();
 
     var applets_h_path: ?[]const u8 = null;
+    var usage_h_path: ?[]const u8 = null;
     var autoconf_if_path: ?[]const u8 = null;
     var kconfig_in_path: ?[]const u8 = null;
     var kconfig_zon_path: ?[]const u8 = null;
@@ -283,6 +286,8 @@ pub fn main(init: std.process.Init) !void {
     for (args[1..]) |arg| {
         if (std.mem.startsWith(u8, arg, "--output-applets-h=")) {
             applets_h_path = arg["--output-applets-h=".len..];
+        } else if (std.mem.startsWith(u8, arg, "--output-usage-h=")) {
+            usage_h_path = arg["--output-usage-h=".len..];
         } else if (std.mem.startsWith(u8, arg, "--output-autoconf-if=")) {
             autoconf_if_path = arg["--output-autoconf-if=".len..];
         } else if (std.mem.startsWith(u8, arg, "--output-config-in=")) {
@@ -303,9 +308,10 @@ pub fn main(init: std.process.Init) !void {
         }
     }
 
-    if (applets_h_path == null or autoconf_if_path == null or kconfig_in_path == null or kconfig_zon_path == null or input_base == null) {
+    if (applets_h_path == null or usage_h_path == null or autoconf_if_path == null or kconfig_in_path == null or kconfig_zon_path == null or input_base == null) {
         try std.Io.File.stdout().writeStreamingAll(io, usage);
         if (applets_h_path == null) std.log.err("missing required option: --output-applets-h=<path>", .{});
+        if (usage_h_path == null) std.log.err("missing required option: --output-usage-h=<path>", .{});
         if (autoconf_if_path == null) std.log.err("missing required option: --output-autoconf-if=<path>", .{});
         if (kconfig_in_path == null) std.log.err("missing required option: --output-config-in=<path>", .{});
         if (kconfig_zon_path == null) std.log.err("missing required option: --output-kconfig-zon=<path>", .{});
@@ -318,6 +324,12 @@ pub fn main(init: std.process.Init) !void {
     var applets_h_buf: [4096]u8 = undefined;
     var applets_h_w = applets_h_fd.writer(io, &applets_h_buf);
     const applets_h = &applets_h_w.interface;
+
+    const usage_h_fd = try cwd.createFile(io, usage_h_path.?, .{});
+    defer usage_h_fd.close(io);
+    var usage_h_buf: [4096]u8 = undefined;
+    var usage_h_w = usage_h_fd.writer(io, &usage_h_buf);
+    const usage_h = &usage_h_w.interface;
 
     const autoconf_if_fd = try cwd.createFile(io, autoconf_if_path.?, .{});
     defer autoconf_if_fd.close(io);
@@ -408,14 +420,24 @@ pub fn main(init: std.process.Init) !void {
             break :cf_src;
         }
 
+        var c_files = std.ArrayList([]const u8).empty;
         var dir_iter = indir.iterate();
         while (try dir_iter.next(io)) |entry| {
             if (!std.mem.endsWith(u8, entry.name, ".c")) continue;
+            try c_files.append(arena, try arena.dupe(u8, entry.name));
+        }
+        std.mem.sort([]const u8, c_files.items, {}, struct {
+            fn lessThan(_: void, a: []const u8, b: []const u8) bool {
+                return std.mem.order(u8, a, b) == .lt;
+            }
+        }.lessThan);
+
+        for (c_files.items) |c_file_name| {
             kbuild_scanner.current_guard = null;
-            kbuild_scanner.current_file = entry.name[0 .. entry.name.len - 2];
+            kbuild_scanner.current_file = c_file_name[0 .. c_file_name.len - 2];
             var first_config_line_in_file: bool = true;
 
-            const inf = try indir.readFileAlloc(io, entry.name, gpa, .unlimited);
+            const inf = try indir.readFileAlloc(io, c_file_name, gpa, .unlimited);
             defer gpa.free(inf);
             var iter = std.mem.splitAny(u8, inf, "\n\r");
             var kbuild_logical_line = std.ArrayList(u8).empty;
@@ -436,14 +458,14 @@ pub fn main(init: std.process.Init) !void {
                     }
                 }
                 if (std.mem.startsWith(u8, line, "//applet:")) {
-                    try applets_h.print("/* {s}/{s} */\n", .{ input_dir_stripped, entry.name });
+                    try applets_h.print("/* {s}/{s} */\n", .{ input_dir_stripped, c_file_name });
                     try applets_h.print("{s}\n", .{line["//applet:".len..]});
 
                     if (std.mem.startsWith(u8, line, "//applet:IF_")) {
                         const line_slice = line["//applet:IF_".len..];
                         if (std.mem.find(u8, line_slice, "(")) |ls_pos| {
                             const symbol_name = line_slice[0..ls_pos];
-                            try autoconf_if.print("/* {s}/{s} {s} */\n", .{ input_dir_stripped, entry.name, symbol_name });
+                            try autoconf_if.print("/* {s}/{s} {s} */\n", .{ input_dir_stripped, c_file_name, symbol_name });
                             try autoconf_if.print(
                                 "#define IF_{s}(...)\n#define IF_NOT_{s}(...) __VA_ARGS__\n",
                                 .{ symbol_name, symbol_name },
@@ -451,9 +473,17 @@ pub fn main(init: std.process.Init) !void {
                         }
                     }
                 }
+                if (std.mem.startsWith(u8, line, "//usage:")) {
+                    const uline = line["//usage:".len..];
+                    if (uline.len > 0 and (uline[0] == ' ' or uline[0] == '\t')) {
+                        try usage_h.print("{s} \\\n", .{uline});
+                    } else {
+                        try usage_h.print("\n{s} \\\n", .{uline});
+                    }
+                }
                 if (std.mem.startsWith(u8, line, "//config:")) {
                     if (first_config_line_in_file) {
-                        try kconfig_in.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, entry.name });
+                        try kconfig_in.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, c_file_name });
                         first_config_line_in_file = false;
                     }
                     const config_line = line["//config:".len..];
@@ -488,6 +518,7 @@ pub fn main(init: std.process.Init) !void {
     }});
 
     try applets_h.flush();
+    try usage_h.flush();
     try autoconf_if.flush();
     try kconfig_in.flush();
     try kconfig_zon.flush();

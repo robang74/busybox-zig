@@ -13,13 +13,15 @@
 const std = @import("std");
 const Build = std.Build;
 const KConfig = @import("src/KConfig.zig");
-const bb_config: KConfig = @import("src/KConfig.zon");
+const config: KConfig = @import("src/KConfig.zon");
+const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
     const busybox_dep = b.dependency("busybox", .{});
+    const translate_c_dep = b.dependency("translate_c", .{});
     const update_src = b.step("update-src", "update generated sources from dependency");
     const update_src_step = b.addUpdateSourceFiles();
     update_src.dependOn(&update_src_step.step);
@@ -27,7 +29,7 @@ pub fn build(b: *Build) void {
     const headers = b.step("headers", "install generated headers");
 
     // Resolve active configuration map with sane defaults based on selected target and options
-    const ch = bb_config.addMap(b, target);
+    const ch = config.addOptions(b, target);
 
     // Format active configuration into a line-delimited config file (removing JSON concept)
     var config_text = std.ArrayList(u8).empty;
@@ -100,6 +102,7 @@ pub fn build(b: *Build) void {
     });
     const gen_build_files = b.addRunArtifact(gen_build_files_exe);
     const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
+    const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
     const autoconf_if = gen_build_files.addPrefixedOutputFileArg("--output-autoconf-if=", "autoconf_if.h");
     const kconfig_in = gen_build_files.addPrefixedOutputFileArg("--output-config-in=", "Config.in");
     const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
@@ -150,9 +153,21 @@ pub fn build(b: *Build) void {
             .INSERT = applet_h_insert,
         },
     );
+    _ = h_wf.addCopyFile(applets_h, "include/applets.h");
     update_src_step.addCopyFileToSource(applets_h, "include/applets.h");
 
+    const usage_h = TemplateFileContents.run(
+        b,
+        busybox_dep.path("include/usage.src.h"),
+        "usage.h",
+        .{
+            .INSERT = usage_h_insert,
+        },
+    );
+    _ = h_wf.addCopyFile(usage_h, "include/usage.h");
+
     headers.dependOn(&b.addInstallHeaderFile(applets_h, "applets.h").step);
+    headers.dependOn(&b.addInstallHeaderFile(usage_h, "usage.h").step);
     headers.dependOn(&b.addInstallHeaderFile(kconfig_in, "Config.in").step);
 
     const apptables = b.addExecutable(.{
@@ -183,6 +198,75 @@ pub fn build(b: *Build) void {
         "NUM_APPLETS.h",
     ).step);
 
+    // Translate usage_data.h using translate-c dependency
+    const usage_data_translator = Translator.init(translate_c_dep, .{
+        .name = "usage_data",
+        .c_source_file = b.path("src/usage_data.h"),
+        .target = b.graph.host,
+        .optimize = optimize,
+        .pub_static = true,
+        .func_bodies = true,
+    });
+    usage_data_translator.addIncludePath(h_include);
+    usage_data_translator.addIncludePath(autoconf_inner_include);
+    usage_data_translator.addIncludePath(busybox_dep.path("include"));
+    usage_data_translator.addIncludePath(busybox_dep.path("archival"));
+
+    // Generate usage_compressed.h at runtime on host using make_usage_compressed.zig
+    const make_usage_compressed_mod = b.createModule(.{
+        .root_source_file = b.path("src/make_usage_compressed.zig"),
+        .target = b.graph.host,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{
+            .name = "usage_data",
+            .module = usage_data_translator.mod,
+        }},
+    });
+    const bb_dep_path = busybox_dep.builder.root.root_dir.path.?;
+    const bz_cflags: []const []const u8 = &.{
+        "-O2",
+        "-fno-sanitize=undefined",
+        "-Dstatic=",
+        "-DBZIP2_SPEED=5",
+        "-include",
+        "include/autoconf.h",
+        "-include",
+        b.fmt("{s}/include/libbb.h", .{bb_dep_path}),
+        "-include",
+        b.fmt("{s}/archival/libarchive/bz/bzlib.h", .{bb_dep_path}),
+        "-include",
+        b.fmt("{s}/archival/libarchive/bz/bzlib_private.h", .{bb_dep_path}),
+    };
+    make_usage_compressed_mod.addCSourceFiles(.{
+        .root = busybox_dep.path(""),
+        .files = &.{
+            "archival/libarchive/bz/blocksort.c",
+            "archival/libarchive/bz/bzlib.c",
+            "archival/libarchive/bz/compress.c",
+            "archival/libarchive/bz/huffman.c",
+            "libbb/crc32.c",
+        },
+        .flags = bz_cflags,
+    });
+    make_usage_compressed_mod.addIncludePath(h_include);
+    make_usage_compressed_mod.addIncludePath(autoconf_inner_include);
+    make_usage_compressed_mod.addIncludePath(busybox_dep.path("include"));
+    make_usage_compressed_mod.addIncludePath(busybox_dep.path("archival"));
+
+    const make_usage_compressed_exe = b.addExecutable(.{
+        .name = "make_usage_compressed",
+        .root_module = make_usage_compressed_mod,
+    });
+
+    const make_usage_compressed_run = b.addRunArtifact(make_usage_compressed_exe);
+    const usage_compressed_h = make_usage_compressed_run.addPrefixedOutputFileArg("--output=", "usage_compressed.h");
+
+    headers.dependOn(&b.addInstallHeaderFile(
+        usage_compressed_h,
+        "usage_compressed.h",
+    ).step);
+
     const busybox = b.addModule("busybox", .{
         .target = target,
         .optimize = optimize,
@@ -196,6 +280,7 @@ pub fn build(b: *Build) void {
     busybox.addIncludePath(num_applets.dirname());
     busybox.addIncludePath(h_include);
     busybox.addIncludePath(autoconf_inner_include);
+    busybox.addIncludePath(usage_compressed_h.dirname());
 
     const libbbmod = b.addModule("libbb", .{
         .target = target,
@@ -206,12 +291,13 @@ pub fn build(b: *Build) void {
     libbbmod.addIncludePath(autoconf_inner_include);
     libbbmod.addIncludePath(h_include);
     libbbmod.addIncludePath(num_applets.dirname());
+    libbbmod.addIncludePath(usage_compressed_h.dirname());
 
     // Record source files dynamically based on bb_config.cfiles and active configuration
     var busybox_files: std.ArrayList([]const u8) = .empty;
     var libbb_files: std.ArrayList([]const u8) = .empty;
 
-    for (bb_config.cfiles) |cfile| {
+    for (config.cfiles) |cfile| {
         if (cfile.isEnabled(ch)) {
             if (std.mem.startsWith(u8, cfile.name, "libbb/")) {
                 libbb_files.append(b.allocator, cfile.name["libbb/".len..]) catch @panic("OOM");
@@ -297,6 +383,7 @@ const flags: []const []const u8 = &.{
     "-fno-unwind-tables",
     "-fno-asynchronous-unwind-tables",
     "-fno-builtin-fprintf",
+    "-fno-sanitize=undefined",
 };
 
 pub const TemplateFileContents = struct {
