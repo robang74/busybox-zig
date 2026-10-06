@@ -1,13 +1,13 @@
 .{
     .name = .busybox,
     .version = "0.0.1",
+    .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .busybox = .{
             .url = "git+https://github.com/vda-linux/busybox_mirror?ref=1_37_0#be7d1b7b1701d225379bc1665487ed0871b592a5",
             .hash = "N-V-__8AAPeNnQASY6taHrShjUcWbCd52cRZDuwfeg8t6UBq",
         },
     },
-    .minimum_zig_version = "0.17.0-dev.1471+ff10b90bc",
     .paths = .{""},
     .fingerprint = 0x8507fae147510348,
 }
