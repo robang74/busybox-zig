@@ -223,36 +223,15 @@ pub fn build(b: *Build) void {
             .module = usage_data_translator.mod,
         }},
     });
-    const bb_dep_path = busybox_dep.builder.root.root_dir.path.?;
-    const bz_cflags: []const []const u8 = &.{
-        "-O2",
-        "-fno-sanitize=undefined",
-        "-Dstatic=",
-        "-DBZIP2_SPEED=5",
-        "-include",
-        "include/autoconf.h",
-        "-include",
-        b.fmt("{s}/include/libbb.h", .{bb_dep_path}),
-        "-include",
-        b.fmt("{s}/archival/libarchive/bz/bzlib.h", .{bb_dep_path}),
-        "-include",
-        b.fmt("{s}/archival/libarchive/bz/bzlib_private.h", .{bb_dep_path}),
-    };
-    make_usage_compressed_mod.addCSourceFiles(.{
-        .root = busybox_dep.path(""),
-        .files = &.{
-            "archival/libarchive/bz/blocksort.c",
-            "archival/libarchive/bz/bzlib.c",
-            "archival/libarchive/bz/compress.c",
-            "archival/libarchive/bz/huffman.c",
-            "libbb/crc32.c",
-        },
-        .flags = bz_cflags,
+    make_usage_compressed_mod.addCSourceFile(.{
+        .file = b.path("src/bzlib_compress.c"),
+        .flags = &.{"-fno-sanitize=undefined"},
     });
     make_usage_compressed_mod.addIncludePath(h_include);
     make_usage_compressed_mod.addIncludePath(autoconf_inner_include);
     make_usage_compressed_mod.addIncludePath(busybox_dep.path("include"));
     make_usage_compressed_mod.addIncludePath(busybox_dep.path("archival"));
+    make_usage_compressed_mod.addIncludePath(busybox_dep.path(""));
 
     const make_usage_compressed_exe = b.addExecutable(.{
         .name = "make_usage_compressed",
@@ -293,43 +272,38 @@ pub fn build(b: *Build) void {
     libbbmod.addIncludePath(num_applets.dirname());
     libbbmod.addIncludePath(usage_compressed_h.dirname());
 
-    // Record source files dynamically based on bb_config.cfiles and active configuration
-    var busybox_files: std.ArrayList([]const u8) = .empty;
-    var libbb_files: std.ArrayList([]const u8) = .empty;
+    busybox.addIncludePath(busybox_dep.path(""));
+    busybox.addIncludePath(busybox_dep.path("include"));
+    busybox.addIncludePath(busybox_dep.path("libbb"));
+    libbbmod.addIncludePath(busybox_dep.path(""));
+    libbbmod.addIncludePath(busybox_dep.path("include"));
+    libbbmod.addIncludePath(busybox_dep.path("libbb"));
+
+    var libbb_flags: std.ArrayList([]const u8) = .empty;
+    libbb_flags.appendSlice(b.allocator, flags) catch @panic("OOM");
+    const ifplugd_val: u1 = if (ch.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
+    const mdev_val: u1 = if (ch.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
+    const uevent_val: u1 = if (ch.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
+    libbb_flags.append(b.allocator, b.fmt("-DENABLE_IFPLUGD={d}", .{ifplugd_val})) catch @panic("OOM");
+    libbb_flags.append(b.allocator, b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{mdev_val})) catch @panic("OOM");
+    libbb_flags.append(b.allocator, b.fmt("-DENABLE_UEVENT={d}", .{uevent_val})) catch @panic("OOM");
 
     for (config.cfiles) |cfile| {
         if (cfile.isEnabled(ch)) {
+            const wrap_content = b.fmt("#include \"autoconf.h\"\n#include \"{s}\"\n", .{cfile.name});
+            const wrap_file = h_wf.add(b.fmt("wrap/{s}", .{cfile.name}), wrap_content);
             if (std.mem.startsWith(u8, cfile.name, "libbb/")) {
-                libbb_files.append(b.allocator, cfile.name["libbb/".len..]) catch @panic("OOM");
+                libbbmod.addCSourceFile(.{
+                    .file = wrap_file,
+                    .flags = libbb_flags.items,
+                });
             } else {
-                busybox_files.append(b.allocator, cfile.name) catch @panic("OOM");
+                busybox.addCSourceFile(.{
+                    .file = wrap_file,
+                    .flags = flags,
+                });
             }
         }
-    }
-
-    if (busybox_files.items.len > 0) {
-        busybox.addCSourceFiles(.{
-            .root = busybox_dep.path(""),
-            .files = busybox_files.items,
-            .flags = flags,
-        });
-    }
-
-    if (libbb_files.items.len > 0) {
-        var libbb_flags: std.ArrayList([]const u8) = .empty;
-        libbb_flags.appendSlice(b.allocator, flags) catch @panic("OOM");
-        const ifplugd_val: u1 = if (ch.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
-        const mdev_val: u1 = if (ch.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
-        const uevent_val: u1 = if (ch.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
-        libbb_flags.append(b.allocator, b.fmt("-DENABLE_IFPLUGD={d}", .{ifplugd_val})) catch @panic("OOM");
-        libbb_flags.append(b.allocator, b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{mdev_val})) catch @panic("OOM");
-        libbb_flags.append(b.allocator, b.fmt("-DENABLE_UEVENT={d}", .{uevent_val})) catch @panic("OOM");
-
-        libbbmod.addCSourceFiles(.{
-            .root = busybox_dep.path("libbb"),
-            .files = libbb_files.items,
-            .flags = libbb_flags.items,
-        });
     }
 
     const libbb = b.addLibrary(.{
@@ -349,8 +323,6 @@ pub fn build(b: *Build) void {
 }
 
 const flags: []const []const u8 = &.{
-    "-include",
-    "include/autoconf.h",
     "-D_GNU_SOURCE",
     "-DNDEBUG",
     "-D_LARGEFILE_SOURCE",

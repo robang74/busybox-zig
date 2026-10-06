@@ -21,7 +21,7 @@ struct usage_data {
 static const struct usage_data usage_array[] = {
 #include "applets.h"
 };
-
-#undef static
-#define static
 #include "libarchive/bz/bzlib.h"
+
+void busybox_bzCompressInit(bz_stream *strm, int blockSize100k);
+int busybox_bzCompress(bz_stream *strm, int action);

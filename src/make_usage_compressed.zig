@@ -114,14 +114,14 @@ pub fn main(init: std.process.Init) !void {
         const packed_data = try arena.alloc(u8, max_packed);
 
         var strm: usage_data.bz_stream = std.mem.zeroes(usage_data.bz_stream);
-        usage_data.BZ2_bzCompressInit(&strm, 1);
+        usage_data.busybox_bzCompressInit(&strm, 1);
         strm.next_in = unpacked.ptr;
         strm.avail_in = @intCast(total_unpacked);
         strm.next_out = packed_data.ptr;
         strm.avail_out = @intCast(max_packed);
 
         while (true) {
-            const ret = usage_data.BZ2_bzCompress(&strm, usage_data.BZ_FINISH);
+            const ret = usage_data.busybox_bzCompress(&strm, usage_data.BZ_FINISH);
             if (ret == usage_data.BZ_STREAM_END) break;
             if (ret != usage_data.BZ_FINISH_OK) {
                 std.log.err("bzip2 compression failed with code {d}", .{ret});
