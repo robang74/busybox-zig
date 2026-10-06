@@ -2,13 +2,13 @@
 //!
 //! This module parses Busybox Kconfig definitions (from `Config.in`, `Config.src`,
 //! and inline `//config:` C comments) into a structured schema (`KConfig`) stored in
-//! `src/BBConfig.zon`.
+//! `src/KConfig.zon`.
 //!
 //! Key capabilities:
 //! - Canonical topological sorting: options are ordered such that all prerequisite
 //!   dependencies appear before dependants.
 //! - Default-empty initialization: `KConfig` has default values on all fields, allowing
-//!   `src/BBConfig.zon` to be initialized to `.{}` for easy removal and regeneration.
+//!   `src/KConfig.zon` to be initialized to `.{}` for easy removal and regeneration.
 //! - Runtime configuration headers: avoids compile-time branch quota exhaustion from
 //!   `ConfigHeader` by using `make_autoconf_h` at runtime.
 //! - Source file tracking: records C and assembly files along with their enabling conditions.
@@ -75,9 +75,10 @@ pub const Range = struct {
     max: i64,
 };
 
-/// A prerequisite option dependency (`depends on <option>`).
+/// A prerequisite option dependency (`depends on [!]option`).
 pub const Dependency = struct {
-    option: []const u8,
+    option: []const u8 = "",
+    negated: bool = false,
 };
 
 /// A menu section container (`menu "<name>"`).
@@ -547,7 +548,7 @@ pub const Wip = struct {
         return try unescaped.toOwnedSlice(self.gpa);
     }
 
-    fn addOptionDependency(self: *Wip, opt_name: []const u8) !void {
+    fn addOptionDependency(self: *Wip, opt_name: []const u8, negated: bool) !void {
         if (opt_name.len == 0) return;
         if (std.mem.eql(u8, opt_name, "y") or std.mem.eql(u8, opt_name, "n") or std.mem.eql(u8, opt_name, "m")) return;
 
@@ -563,7 +564,10 @@ pub const Wip = struct {
         var list = std.ArrayList(Dependency).empty;
         defer list.deinit(self.gpa);
         try list.appendSlice(self.gpa, self.option.depdendencies);
-        try list.append(self.gpa, .{ .option = try self.gpa.dupe(u8, clean_name) });
+        try list.append(self.gpa, .{
+            .option = try self.gpa.dupe(u8, clean_name),
+            .negated = negated,
+        });
         self.option.depdendencies = try list.toOwnedSlice(self.gpa);
     }
 
@@ -573,10 +577,21 @@ pub const Wip = struct {
             while (i < expr.len and !std.ascii.isAlphanumeric(expr[i]) and expr[i] != '_') : (i += 1) {}
             if (i >= expr.len) break;
             const start = i;
+            var is_negated = false;
+            var j = start;
+            while (j > 0) {
+                j -= 1;
+                if (expr[j] == '!') {
+                    is_negated = true;
+                    break;
+                } else if (!std.ascii.isWhitespace(expr[j])) {
+                    break;
+                }
+            }
             while (i < expr.len and (std.ascii.isAlphanumeric(expr[i]) or expr[i] == '_')) : (i += 1) {}
             const token = expr[start..i];
             if (!std.ascii.isDigit(token[0])) {
-                try self.addOptionDependency(token);
+                try self.addOptionDependency(token, is_negated);
             }
         }
     }
@@ -587,6 +602,17 @@ pub const Wip = struct {
             while (i < expr.len and !std.ascii.isAlphanumeric(expr[i]) and expr[i] != '_') : (i += 1) {}
             if (i >= expr.len) break;
             const start = i;
+            var is_negated = false;
+            var j = start;
+            while (j > 0) {
+                j -= 1;
+                if (expr[j] == '!') {
+                    is_negated = true;
+                    break;
+                } else if (!std.ascii.isWhitespace(expr[j])) {
+                    break;
+                }
+            }
             while (i < expr.len and (std.ascii.isAlphanumeric(expr[i]) or expr[i] == '_')) : (i += 1) {}
             const token = expr[start..i];
             if (!std.ascii.isDigit(token[0]) and !std.mem.eql(u8, token, "y") and !std.mem.eql(u8, token, "n")) {
@@ -599,7 +625,10 @@ pub const Wip = struct {
                     }
                 }
                 if (!already) {
-                    try deps.append(self.gpa, .{ .option = try self.gpa.dupe(u8, clean) });
+                    try deps.append(self.gpa, .{
+                        .option = try self.gpa.dupe(u8, clean),
+                        .negated = is_negated,
+                    });
                 }
             }
         }
@@ -733,82 +762,142 @@ pub fn topologicalSort(allocator: std.mem.Allocator, options: []Option) ![]Optio
 
 pub const Map = std.array_hash_map.String(OptValue);
 
-pub const JsonMap = std.json.ArrayHashMap(OptValue);
+/// Evaluates whether an option's prerequisite dependencies are satisfied.
+pub fn areDependenciesSatisfied(dependencies: []const Dependency, map: Map) bool {
+    if (dependencies.len == 0) return true;
 
-pub fn mapFormatJson(map: Map) JsonMap {
-    return .{
-        .map = map,
-    };
+    // Check negated dependencies: all negated dependencies must be satisfied (!X means X must be false)
+    for (dependencies) |dep| {
+        if (dep.negated) {
+            if (map.get(dep.option)) |val| {
+                switch (val) {
+                    .BOOL => if (val.BOOL) return false,
+                    else => {},
+                }
+            }
+        }
+    }
+
+    // Check positive dependencies: at least one positive dependency must be satisfied (supports OR expressions)
+    var has_positive = false;
+    var any_positive_satisfied = false;
+    for (dependencies) |dep| {
+        if (!dep.negated) {
+            has_positive = true;
+            if (map.get(dep.option)) |val| {
+                switch (val) {
+                    .BOOL => if (val.BOOL) {
+                        any_positive_satisfied = true;
+                        break;
+                    },
+                    else => {},
+                }
+            }
+        }
+    }
+
+    if (has_positive and !any_positive_satisfied) {
+        return false;
+    }
+
+    return true;
 }
 
-/// Populates an active configuration map using `std.Build` options with fallbacks to defaults.
-pub fn addMap(self: @This(), b: *std.Build) Map {
+/// Populates an active configuration map using `std.Build` options with sane defaults
+/// based on the selected target and prerequisite dependency constraints.
+pub fn addMap(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) Map {
     var map: Map = Map.init(b.allocator, &.{}, &.{}) catch @panic("OOM");
+    var selected = std.StringHashMap(void).init(b.allocator);
+    defer selected.deinit();
+
+    const is_linux = target.result.os.tag == .linux;
+    const is_nommu = target.result.os.tag == .freestanding;
+
     for (self.options) |option| {
+        const is_selected = selected.contains(option.name);
+        const deps_satisfied = areDependenciesSatisfied(option.depdendencies, map);
+
         switch (option.type) {
             .BOOL => {
-                const option_name = option.name;
-                const value = if (option.default) |default|
-                    b.option(bool, option.name, option.help) orelse default.BOOL
+                const user_override = b.option(bool, option.name, option.help);
+
+                // Sane defaults based on selected target and known multicall constraints
+                var baseline_default: bool = if (option.default) |d| d.BOOL else false;
+                if (std.mem.eql(u8, option.name, "NOMMU")) {
+                    baseline_default = is_nommu;
+                } else if (std.mem.eql(u8, option.name, "DESKTOP")) {
+                    baseline_default = is_linux;
+                } else if (std.mem.eql(u8, option.name, "LFS")) {
+                    baseline_default = is_linux;
+                } else if (std.mem.eql(u8, option.name, "BUILD_LIBBUSYBOX") or
+                    std.mem.eql(u8, option.name, "FEATURE_INDIVIDUAL") or
+                    std.mem.eql(u8, option.name, "FEATURE_SHARED_BUSYBOX") or
+                    std.mem.eql(u8, option.name, "FEATURE_LIBBUSYBOX_STATIC") or
+                    std.mem.eql(u8, option.name, "FEATURE_SH_EMBEDDED_SCRIPTS") or
+                    std.mem.eql(u8, option.name, "SELINUX"))
+                {
+                    baseline_default = false;
+                }
+
+                const value = if (user_override) |val|
+                    val
+                else if (is_selected)
+                    true
+                else if (!deps_satisfied)
+                    false
                 else
-                    b.option(bool, option.name, option.help) orelse false;
-                map.put(b.allocator, option_name, .{ .BOOL = value }) catch @panic("OOM");
+                    baseline_default;
+
+                map.put(b.allocator, option.name, .{ .BOOL = value }) catch @panic("OOM");
+                if (value) {
+                    for (option.selects) |sel| {
+                        selected.put(sel, {}) catch @panic("OOM");
+                    }
+                }
             },
             .STRING => {
-                const option_name = option.name;
-                const default = if (option.default) |default| default.STRING else "";
-                const value = b.option([]const u8, option.name, option.help) orelse default;
-                map.put(b.allocator, option_name, .{ .STRING = value }) catch @panic("OOM");
+                const user_override = b.option([]const u8, option.name, option.help);
+                const default_str = if (option.default) |d| d.STRING else "";
+                const value = if (user_override) |val|
+                    val
+                else if (!deps_satisfied)
+                    ""
+                else
+                    default_str;
+
+                map.put(b.allocator, option.name, .{ .STRING = value }) catch @panic("OOM");
             },
             .INT => {
-                const option_name = option.name;
-                const default = if (option.default) |default| default.INT else 0;
-                const value = b.option(i64, option.name, option.help) orelse default;
-                map.put(b.allocator, option_name, .{ .INT = value }) catch @panic("OOM");
+                const user_override = b.option(i64, option.name, option.help);
+                const default_int = if (option.default) |d| d.INT else 0;
+                const value = if (user_override) |val|
+                    val
+                else if (!deps_satisfied)
+                    0
+                else
+                    default_int;
+
+                map.put(b.allocator, option.name, .{ .INT = value }) catch @panic("OOM");
             },
-            else => continue,
-        }
-    }
-    return map;
-}
+            .HEX => {
+                const user_override = b.option([]const u8, option.name, option.help);
+                const default_hex = if (option.default) |d| d.HEX else "";
+                const value = if (user_override) |val|
+                    val
+                else if (!deps_satisfied)
+                    ""
+                else
+                    default_hex;
 
-/// Loads configuration overrides from a JSON file path and merges them with default options.
-pub fn fromJsonFile(self: @This(), b: *std.Build, path: []const u8) Map {
-    const bytes = std.Io.Dir.cwd().readFileAllocOptions(
-        b.graph.io,
-        path,
-        b.allocator,
-        .unlimited,
-        .@"1",
-        null,
-    ) catch @panic("Failed to read JSON config file");
-    const config = std.json.parseFromSliceLeaky(
-        JsonMap,
-        b.allocator,
-        bytes,
-        .{
-            .ignore_unknown_fields = true,
-        },
-    ) catch @panic("Failed to parse JSON config file");
-
-    var map: Map = Map.init(b.allocator, &.{}, &.{}) catch @panic("OOM");
-    for (self.options) |option| {
-        const default_value: OptValue = if (option.default) |default| default else switch (option.type) {
-            .BOOL => .{ .BOOL = false },
-            .STRING => .{ .STRING = "" },
-            .INT => .{ .INT = 0 },
-            else => continue,
-        };
-        map.put(b.allocator, option.name, default_value) catch @panic("OOM");
-    }
-    var iter = config.map.iterator();
-    while (iter.next()) |entry| {
-        const gop = map.getOrPut(b.allocator, entry.key_ptr.*) catch @panic("OOM");
-        if (!gop.found_existing) {
-            std.log.err("option not found: {s}", .{entry.key_ptr.*});
-            @panic("UnknownOption");
+                map.put(b.allocator, option.name, .{ .HEX = value }) catch @panic("OOM");
+            },
+            .TRISTATE => {
+                const default_tri = if (option.default) |d| d.TRISTATE else .unset;
+                const value = if (!deps_satisfied) .no else default_tri;
+                map.put(b.allocator, option.name, .{ .TRISTATE = value }) catch @panic("OOM");
+            },
+            .UNKNOWN => continue,
         }
-        gop.value_ptr.* = entry.value_ptr.*;
     }
     return map;
 }

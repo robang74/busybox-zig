@@ -26,11 +26,24 @@ pub fn build(b: *Build) void {
 
     const headers = b.step("headers", "install generated headers");
 
-    // Resolve active configuration map (from JSON override file or Build options with defaults)
-    const ch = if (b.option([]const u8, "cfgfile", "Path to JSON configuration file")) |cfgfile|
-        bb_config.fromJsonFile(b, cfgfile)
-    else
-        bb_config.addMap(b);
+    // Resolve active configuration map with sane defaults based on selected target and options
+    const ch = bb_config.addMap(b, target);
+
+    // Format active configuration into a line-delimited config file (removing JSON concept)
+    var config_text = std.ArrayList(u8).empty;
+    var it = ch.iterator();
+    while (it.next()) |entry| {
+        switch (entry.value_ptr.*) {
+            .BOOL => |v| config_text.print(b.allocator, "{s} BOOL {s}\n", .{ entry.key_ptr.*, if (v) "y" else "n" }) catch @panic("OOM"),
+            .STRING => |v| config_text.print(b.allocator, "{s} STRING \"{s}\"\n", .{ entry.key_ptr.*, v }) catch @panic("OOM"),
+            .INT => |v| config_text.print(b.allocator, "{s} INT {d}\n", .{ entry.key_ptr.*, v }) catch @panic("OOM"),
+            .HEX => |v| config_text.print(b.allocator, "{s} HEX {s}\n", .{ entry.key_ptr.*, v }) catch @panic("OOM"),
+            .TRISTATE => |v| config_text.print(b.allocator, "{s} TRISTATE {s}\n", .{ entry.key_ptr.*, @tagName(v) }) catch @panic("OOM"),
+            .UNKNOWN => {},
+        }
+    }
+    const config_wf = b.addWriteFiles();
+    const config_file = config_wf.add("config.txt", config_text.items);
 
     // Generate autoconf_inner.h iteratively at runtime to avoid heavy comptime loops
     const make_autoconf_h = b.addExecutable(.{
@@ -43,7 +56,7 @@ pub fn build(b: *Build) void {
     });
     const make_autoconf_run = b.addRunArtifact(make_autoconf_h);
     const autoconf_h = make_autoconf_run.addOutputFileArg("autoconf_inner.h");
-    make_autoconf_run.addArg(b.fmt("{f}", .{std.json.fmt(KConfig.mapFormatJson(ch), .{})}));
+    make_autoconf_run.addFileArg(config_file);
     headers.dependOn(&b.addInstallHeaderFile(autoconf_h, "autoconf_inner.h").step);
 
     const autoconf_inner_include = autoconf_h.dirname();
@@ -71,7 +84,7 @@ pub fn build(b: *Build) void {
     _ = h_wf.addCopyDirectory(b.path("include"), "include", .{});
 
     // Scanner / code generator step for applets, configs, and Kbuild definitions
-    const applet_h_gen = b.addExecutable(.{
+    const gen_build_files_exe = b.addExecutable(.{
         .name = "gen_build_files",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/gen_build_files.zig"),
@@ -79,12 +92,12 @@ pub fn build(b: *Build) void {
             .optimize = optimize,
         }),
     });
-    const applet_h_run = b.addRunArtifact(applet_h_gen);
-    const applet_h_insert = applet_h_run.addOutputFileArg("applet_insert.h");
-    const autoconf_if = applet_h_run.addOutputFileArg("autoconf_if.h");
-    const kconfig_in = applet_h_run.addOutputFileArg("Config.in");
-    const kconfig_zon = applet_h_run.addOutputFileArg("KConfig.zon");
-    applet_h_run.addDirectoryArg(busybox_dep.path(""));
+    const gen_build_files = b.addRunArtifact(gen_build_files_exe);
+    const applet_h_insert = gen_build_files.addOutputFileArg("applet_insert.h");
+    const autoconf_if = gen_build_files.addOutputFileArg("autoconf_if.h");
+    const kconfig_in = gen_build_files.addOutputFileArg("Config.in");
+    const kconfig_zon = gen_build_files.addOutputFileArg("KConfig.zon");
+    gen_build_files.addDirectoryArg(busybox_dep.path(""));
     inline for (&.{
         "applets",
         "archival",
@@ -116,7 +129,7 @@ pub fn build(b: *Build) void {
         "util-linux",
         "util-linux/volume_id",
     }) |bbpath| {
-        applet_h_run.addDirectoryArg(busybox_dep.path(bbpath));
+        gen_build_files.addDirectoryArg(busybox_dep.path(bbpath));
     }
 
     _ = h_wf.addCopyFile(autoconf_if, "include/autoconf_if.h");

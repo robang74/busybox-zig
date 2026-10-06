@@ -1,7 +1,7 @@
 //! Runtime autoconf C header file generator.
 //!
-//! Generates `autoconf_inner.h` dynamically at runtime by iterating over the active configuration
-//! map (`KConfig.JsonMap`).
+//! Generates `autoconf_inner.h` dynamically at runtime by iterating over a line-delimited
+//! configuration file produced from the active `KConfig.Map`.
 //!
 //! For each option:
 //! - Defines `CONFIG_<NAME>` and `ENABLE_<NAME>` as 1 (when enabled) or undefined / 0 (when disabled).
@@ -9,10 +9,9 @@
 //! - Avoids compile-time branch quota limits and slowdowns by performing all formatting iteratively at runtime.
 
 const std = @import("std");
-const KConfig = @import("KConfig.zig");
 
 const usage =
-    \\usage: make_autoconf_h <output_filepath> <json_config_string>
+    \\usage: make_autoconf_h <output_filepath> <config_filepath>
     \\
 ;
 
@@ -29,14 +28,9 @@ pub fn main(init: std.process.Init) !void {
     }
 
     const output_path = args[1];
-    const config_arg = args[2];
+    const config_path = args[2];
 
-    const config = try std.json.parseFromSliceLeaky(
-        KConfig.JsonMap,
-        arena,
-        config_arg,
-        .{},
-    );
+    const config_bytes = try cwd.readFileAlloc(io, config_path, arena, .unlimited);
 
     const output_fd = try cwd.createFile(io, output_path, .{});
     defer output_fd.close(io);
@@ -53,48 +47,21 @@ pub fn main(init: std.process.Init) !void {
         \\
     , .{@src().file});
 
-    var iter = config.map.iterator();
-    while (iter.next()) |entry| {
-        const field_name = entry.key_ptr.*;
-        switch (entry.value_ptr.*) {
-            .BOOL => |value| {
-                if (value) {
-                    try output.print(
-                        \\#define CONFIG_{s} 1
-                        \\#define ENABLE_{s} 1
-                        \\#ifdef MAKE_SUID
-                        \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
-                        \\#else
-                        \\# define IF_{s}(...) __VA_ARGS__
-                        \\#endif
-                        \\#define IF_NOT_{s}(...)
-                        \\
-                    , .{
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                    });
-                } else {
-                    try output.print(
-                        \\#undef CONFIG_{s}
-                        \\#define ENABLE_{s} 0
-                        \\#define IF_{s}(...)
-                        \\#define IF_NOT_{s}(...) __VA_ARGS__
-                        \\
-                    , .{
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                    });
-                }
-            },
-            .STRING => |value| {
+    var lines = std.mem.splitAny(u8, config_bytes, "\r\n");
+    while (lines.next()) |line| {
+        const trimmed = std.mem.trim(u8, line, &std.ascii.whitespace);
+        if (trimmed.len == 0 or trimmed[0] == '#') continue;
+
+        var tokens = std.mem.tokenizeAny(u8, trimmed, &std.ascii.whitespace);
+        const field_name = tokens.next() orelse continue;
+        const type_str = tokens.next() orelse continue;
+        const val_str = std.mem.trim(u8, tokens.rest(), &std.ascii.whitespace);
+
+        if (std.mem.eql(u8, type_str, "BOOL")) {
+            const is_enabled = std.mem.eql(u8, val_str, "y") or std.mem.eql(u8, val_str, "true");
+            if (is_enabled) {
                 try output.print(
-                    \\#define CONFIG_{s} "{s}"
+                    \\#define CONFIG_{s} 1
                     \\#define ENABLE_{s} 1
                     \\#ifdef MAKE_SUID
                     \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
@@ -105,92 +72,14 @@ pub fn main(init: std.process.Init) !void {
                     \\
                 , .{
                     field_name,
-                    value,
                     field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                });
-            },
-            .INT => |value| {
-                try output.print(
-                    \\#define CONFIG_{s} {d}
-                    \\#define ENABLE_{s} 1
-                    \\#ifdef MAKE_SUID
-                    \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
-                    \\#else
-                    \\# define IF_{s}(...) __VA_ARGS__
-                    \\#endif
-                    \\#define IF_NOT_{s}(...)
-                    \\
-                , .{
-                    field_name,
-                    value,
                     field_name,
                     field_name,
                     field_name,
                     field_name,
                     field_name,
                 });
-            },
-            .HEX => |value| {
-                try output.print(
-                    \\#define CONFIG_{s} 0x{s}
-                    \\#define ENABLE_{s} 1
-                    \\#ifdef MAKE_SUID
-                    \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
-                    \\#else
-                    \\# define IF_{s}(...) __VA_ARGS__
-                    \\#endif
-                    \\#define IF_NOT_{s}(...)
-                    \\
-                , .{
-                    field_name,
-                    value,
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                });
-            },
-            .TRISTATE => |tri| {
-                if (tri == .yes) {
-                    try output.print(
-                        \\#define CONFIG_{s} 1
-                        \\#define ENABLE_{s} 1
-                        \\#ifdef MAKE_SUID
-                        \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
-                        \\#else
-                        \\# define IF_{s}(...) __VA_ARGS__
-                        \\#endif
-                        \\#define IF_NOT_{s}(...)
-                        \\
-                    , .{
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                    });
-                } else {
-                    try output.print(
-                        \\#undef CONFIG_{s}
-                        \\#define ENABLE_{s} 0
-                        \\#define IF_{s}(...)
-                        \\#define IF_NOT_{s}(...) __VA_ARGS__
-                        \\
-                    , .{
-                        field_name,
-                        field_name,
-                        field_name,
-                        field_name,
-                    });
-                }
-            },
-            .UNKNOWN => {
+            } else {
                 try output.print(
                     \\#undef CONFIG_{s}
                     \\#define ENABLE_{s} 0
@@ -202,8 +91,114 @@ pub fn main(init: std.process.Init) !void {
                     field_name,
                     field_name,
                     field_name,
+                    field_name,
                 });
-            },
+            }
+        } else if (std.mem.eql(u8, type_str, "STRING")) {
+            var s = val_str;
+            if (s.len >= 2 and s[0] == '"' and s[s.len - 1] == '"') {
+                s = s[1 .. s.len - 1];
+            }
+            try output.print(
+                \\#define CONFIG_{s} "{s}"
+                \\#define ENABLE_{s} 1
+                \\#ifdef MAKE_SUID
+                \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+                \\#else
+                \\# define IF_{s}(...) __VA_ARGS__
+                \\#endif
+                \\#define IF_NOT_{s}(...)
+                \\
+            , .{
+                field_name,
+                s,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+            });
+        } else if (std.mem.eql(u8, type_str, "INT")) {
+            const int_val = std.fmt.parseInt(i64, val_str, 10) catch 0;
+            try output.print(
+                \\#define CONFIG_{s} {d}
+                \\#define ENABLE_{s} 1
+                \\#ifdef MAKE_SUID
+                \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+                \\#else
+                \\# define IF_{s}(...) __VA_ARGS__
+                \\#endif
+                \\#define IF_NOT_{s}(...)
+                \\
+            , .{
+                field_name,
+                int_val,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+            });
+        } else if (std.mem.eql(u8, type_str, "HEX")) {
+            const hex_val = val_str;
+            try output.print(
+                \\#define CONFIG_{s} 0x{s}
+                \\#define ENABLE_{s} 1
+                \\#ifdef MAKE_SUID
+                \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+                \\#else
+                \\# define IF_{s}(...) __VA_ARGS__
+                \\#endif
+                \\#define IF_NOT_{s}(...)
+                \\
+            , .{
+                field_name,
+                hex_val,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+            });
+        } else if (std.mem.eql(u8, type_str, "TRISTATE")) {
+            if (std.mem.eql(u8, val_str, "yes")) {
+                try output.print(
+                    \\#define CONFIG_{s} 1
+                    \\#define ENABLE_{s} 1
+                    \\#ifdef MAKE_SUID
+                    \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+                    \\#else
+                    \\# define IF_{s}(...) __VA_ARGS__
+                    \\#endif
+                    \\#define IF_NOT_{s}(...)
+                    \\
+                , .{
+                    field_name,
+                    field_name,
+                    field_name,
+                    field_name,
+                    field_name,
+                    field_name,
+                    field_name,
+                });
+            } else {
+                try output.print(
+                    \\#undef CONFIG_{s}
+                    \\#define ENABLE_{s} 0
+                    \\#define IF_{s}(...)
+                    \\#define IF_NOT_{s}(...) __VA_ARGS__
+                    \\
+                , .{
+                    field_name,
+                    field_name,
+                    field_name,
+                    field_name,
+                    field_name,
+                });
+            }
         }
     }
 

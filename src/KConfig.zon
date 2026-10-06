@@ -1328,7 +1328,7 @@
                 .{ .option = "for" },
                 .{ .option = "menuconfig" },
                 .{ .option = "indenting" },
-                .{ .option = "FEATURE_DC_BIG" },
+                .{ .option = "FEATURE_DC_BIG", .negated = true },
             },
             .help = "Enable power and exp functions.\nNOTE: This will require libm to be present for linking.\n\n",
         },
@@ -3558,7 +3558,7 @@
             .menu = 21,
             .depdendencies = .{
                 .{ .option = "FDISK" },
-                .{ .option = "LFS" },
+                .{ .option = "LFS", .negated = true },
                 .{ .option = "with" },
                 .{ .option = "no" },
                 .{ .option = "special" },
@@ -4444,7 +4444,7 @@
             .depdendencies = .{
                 .{ .option = "INSMOD" },
                 .{ .option = "MODPROBE" },
-                .{ .option = "MODPROBE_SMALL" },
+                .{ .option = "MODPROBE_SMALL", .negated = true },
             },
             .help = "This option causes module loading code to try to mmap\nmodule first. If it does not work (for example,\nit does not work for compressed modules), module will be read\n(and unpacked if needed) into a memory block allocated by malloc.\n\nThe only case when mmap works but malloc does not is when\nyou are trying to load a big module on a very memory-constrained\nmachine. Malloc will momentarily need 2x as much memory as mmap.\n\nChoosing N saves about 250 bytes of code (on 32-bit x86).\n\n",
         },
@@ -4454,7 +4454,7 @@
             .prompt = "Pretty output",
             .default = .{ .BOOL = true },
             .menu = 13,
-            .depdendencies = .{ .{ .option = "LSMOD" }, .{ .option = "MODPROBE_SMALL" } },
+            .depdendencies = .{ .{ .option = "LSMOD" }, .{ .option = "MODPROBE_SMALL", .negated = true } },
             .help = "This option makes output format of lsmod adjusted to\nthe format of module-init-tools for Linux kernel 2.6.\nIncreases size somewhat.\n\n",
         },
         .{
@@ -4463,7 +4463,7 @@
             .prompt = "Blacklist support",
             .default = .{ .BOOL = true },
             .menu = 13,
-            .depdendencies = .{ .{ .option = "MODPROBE" }, .{ .option = "MODPROBE_SMALL" } },
+            .depdendencies = .{ .{ .option = "MODPROBE" }, .{ .option = "MODPROBE_SMALL", .negated = true } },
             .help = "Say 'y' here to enable support for the 'blacklist' command in\nmodprobe.conf. This prevents the alias resolver to resolve\nblacklisted modules. This is useful if you want to prevent your\nhardware autodetection scripts to load modules like evdev, frame\nbuffer drivers etc.\n",
         },
         .{
@@ -4489,7 +4489,7 @@
             .depdendencies = .{
                 .{ .option = "DEPMOD" },
                 .{ .option = "MODPROBE" },
-                .{ .option = "MODPROBE_SMALL" },
+                .{ .option = "MODPROBE_SMALL", .negated = true },
             },
             .help = "Generate and parse modules.alias containing aliases for bus\nidentifiers:\nalias pcmcia:m*c*f03fn*pfn*pa*pb*pc*pd* parport_cs\n\nand aliases for logical modules names e.g.:\nalias padlock_aes aes\nalias aes_i586 aes\nalias aes_generic aes\n\nSay Y if unsure.\n\n",
         },
@@ -4502,7 +4502,7 @@
             .depdendencies = .{
                 .{ .option = "DEPMOD" },
                 .{ .option = "MODPROBE" },
-                .{ .option = "MODPROBE_SMALL" },
+                .{ .option = "MODPROBE_SMALL", .negated = true },
             },
             .help = "Generate and parse modules.symbols containing aliases for\nsymbol_request() kernel calls, such as:\nalias symbol:usb_sg_init usbcore\n\nSay Y if unsure.\n\n",
         },
@@ -4810,7 +4810,7 @@
             .prompt = "ash (80 kb)",
             .default = .{ .BOOL = true },
             .menu = 19,
-            .depdendencies = .{.{ .option = "NOMMU" }},
+            .depdendencies = .{.{ .option = "NOMMU", .negated = true }},
             .selects = .{"SHELL_ASH"},
             .help = "The most complete and most pedantically correct shell included with\nbusybox. This shell is actually a derivative of the Debian 'dash'\nshell (by Herbert Xu), which was created by porting the 'ash' shell\n(written by Kenneth Almquist) from NetBSD.\n\n",
         },
@@ -4820,7 +4820,7 @@
             .prompt = "ash",
             .default = .{ .BOOL = false },
             .menu = 19,
-            .depdendencies = .{.{ .option = "NOMMU" }},
+            .depdendencies = .{.{ .option = "NOMMU", .negated = true }},
             .selects = .{"SHELL_ASH"},
             .help = "Choose ash to be the shell executed by 'bash' name.\nThe ash code will be built into busybox. If you don't select\n\"ash\" choice (CONFIG_ASH), this shell may only be invoked by\nthe name 'bash' (and not 'ash').\n\n",
         },
@@ -5202,7 +5202,7 @@
             .depdendencies = .{
                 .{ .option = "PS" },
                 .{ .option = "MINIPS" },
-                .{ .option = "DESKTOP" },
+                .{ .option = "DESKTOP", .negated = true },
             },
             .help = "Support argument 'l' for long output.\nAdds fields PPID, RSS, START, TIME & TTY\n\n",
         },
@@ -5236,7 +5236,7 @@
             .depdendencies = .{
                 .{ .option = "PS" },
                 .{ .option = "MINIPS" },
-                .{ .option = "DESKTOP" },
+                .{ .option = "DESKTOP", .negated = true },
             },
             .help = "Support argument 'w' for wide output.\nIf given once, 132 chars are printed, and if given more\nthan once, the length is unlimited.\n\n",
         },
@@ -5356,7 +5356,7 @@
                 .{ .option = "HALT" },
                 .{ .option = "POWEROFF" },
                 .{ .option = "REBOOT" },
-                .{ .option = "INIT" },
+                .{ .option = "INIT", .negated = true },
             },
             .help = "Call an external program (normally telinit) to facilitate\na switch to a proper runlevel.\n\nThis option is only available if you selected halt and friends,\nbut did not select init.\n\n",
         },
@@ -5490,7 +5490,7 @@
                 .{ .option = "LSMOD" },
                 .{ .option = "MODPROBE" },
                 .{ .option = "RMMOD" },
-                .{ .option = "MODPROBE_SMALL" },
+                .{ .option = "MODPROBE_SMALL", .negated = true },
             },
             .help = "Support module loading for 2.2.x and 2.4.x Linux kernels.\nThis increases size considerably. Say N unless you plan\nto run ancient kernels.\n\n",
         },
@@ -5503,7 +5503,7 @@
             .depdendencies = .{
                 .{ .option = "LSMOD" },
                 .{ .option = "FEATURE_2_4_MODULES" },
-                .{ .option = "MODPROBE_SMALL" },
+                .{ .option = "MODPROBE_SMALL", .negated = true },
             },
             .help = "Support checking for tainted modules. These are usually binary\nonly modules that will make the linux-kernel list ignore your\nsupport request.\nThis option is required to support GPLONLY modules.\n\n",
         },
@@ -6097,7 +6097,7 @@
             .name = "SHELL_ASH",
             .type = .BOOL,
             .menu = 19,
-            .depdendencies = .{.{ .option = "NOMMU" }},
+            .depdendencies = .{.{ .option = "NOMMU", .negated = true }},
         },
         .{
             .name = "SHELL_HUSH",
@@ -6282,7 +6282,7 @@
             .prompt = "ash",
             .default = .{ .BOOL = true },
             .menu = 19,
-            .depdendencies = .{.{ .option = "NOMMU" }},
+            .depdendencies = .{.{ .option = "NOMMU", .negated = true }},
             .selects = .{"SHELL_ASH"},
             .help = "Choose ash to be the shell executed by 'sh' name.\nThe ash code will be built into busybox. If you don't select\n\"ash\" choice (CONFIG_ASH), this shell may only be invoked by\nthe name 'sh' (and not 'ash').\n\n",
         },
@@ -6293,7 +6293,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6307,7 +6307,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6321,7 +6321,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6337,7 +6337,7 @@
             .default = .{ .BOOL = false },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6353,7 +6353,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6368,7 +6368,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6382,7 +6382,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6397,7 +6397,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6411,7 +6411,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6425,7 +6425,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6440,7 +6440,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6455,7 +6455,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6469,7 +6469,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6484,7 +6484,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6498,7 +6498,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6512,7 +6512,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -6527,7 +6527,7 @@
             .default = .{ .BOOL = true },
             .menu = 19,
             .depdendencies = .{
-                .{ .option = "NOMMU" },
+                .{ .option = "NOMMU", .negated = true },
                 .{ .option = "SHELL_ASH" },
                 .{ .option = "ASH" },
                 .{ .option = "SH_IS_ASH" },
@@ -7202,7 +7202,7 @@
             .prompt = "Build position independent executable",
             .default = .{ .BOOL = false },
             .menu = 0,
-            .depdendencies = .{.{ .option = "STATIC" }},
+            .depdendencies = .{.{ .option = "STATIC", .negated = true }},
             .help = "Hardened code option. PIE binaries are loaded at a different\naddress at each invocation. This has some overhead,\nparticularly on x86-32 which is short on registers.\n\nMost people will leave this set to 'N'.\n\n",
         },
         .{
@@ -7212,9 +7212,9 @@
             .default = .{ .BOOL = false },
             .menu = 0,
             .depdendencies = .{
-                .{ .option = "FEATURE_PREFER_APPLETS" },
-                .{ .option = "PIE" },
-                .{ .option = "STATIC" },
+                .{ .option = "FEATURE_PREFER_APPLETS", .negated = true },
+                .{ .option = "PIE", .negated = true },
+                .{ .option = "STATIC", .negated = true },
             },
             .help = "Build a shared library libbusybox.so.N.N.N which contains all\nbusybox code.\n\nThis feature allows every applet to be built as a really tiny\nseparate executable linked against the library:\n|$ size 0_lib/l*\n|    text  data   bss     dec    hex filename\n|     939   212    28    1179    49b 0_lib/last\n|     939   212    28    1179    49b 0_lib/less\n|  919138  8328  1556  929022  e2cfe 0_lib/libbusybox.so.1.N.M\n\nThis is useful on NOMMU systems which are not capable\nof sharing executables, but are capable of sharing code\nin dynamic libraries.\n\n",
         },
@@ -8584,7 +8584,7 @@
             .type = .BOOL,
             .prompt = "Check $LC_ALL, $LC_CTYPE and $LANG environment variables",
             .default = .{ .BOOL = false },
-            .depdendencies = .{ .{ .option = "UNICODE_SUPPORT" }, .{ .option = "UNICODE_USING_LOCALE" } },
+            .depdendencies = .{ .{ .option = "UNICODE_SUPPORT" }, .{ .option = "UNICODE_USING_LOCALE", .negated = true } },
             .help = "With this option on, Unicode support is activated\nonly if locale-related variables have the value of the form\n\"xxxx.utf8\"\n\nOtherwise, Unicode support will be always enabled and active.\n\n",
         },
         .{
@@ -8592,7 +8592,7 @@
             .type = .BOOL,
             .prompt = "Bidirectional character-aware line input",
             .default = .{ .BOOL = false },
-            .depdendencies = .{ .{ .option = "UNICODE_SUPPORT" }, .{ .option = "UNICODE_USING_LOCALE" } },
+            .depdendencies = .{ .{ .option = "UNICODE_SUPPORT" }, .{ .option = "UNICODE_USING_LOCALE", .negated = true } },
             .help = "With this option on, right-to-left Unicode characters\nare treated differently on input (e.g. cursor movement).\n\n",
         },
         .{
@@ -8692,7 +8692,7 @@
             .prompt = "unshare (7.3 kb)",
             .default = .{ .BOOL = true },
             .menu = 21,
-            .depdendencies = .{.{ .option = "NOMMU" }},
+            .depdendencies = .{.{ .option = "NOMMU", .negated = true }},
             .selects = .{"LONG_OPTS"},
             .help = "Run program with some namespaces unshared from parent.\n",
         },
