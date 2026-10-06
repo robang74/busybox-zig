@@ -871,6 +871,11 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                     baseline_default = is_linux;
                 } else if (std.mem.eql(u8, option.name, "LFS")) {
                     baseline_default = is_linux;
+                } else if (std.mem.eql(u8, option.name, "SHA1_HWACCEL") or
+                    std.mem.eql(u8, option.name, "SHA256_HWACCEL"))
+                {
+                    const is_x86 = target.result.cpu.arch.isX86();
+                    baseline_default = is_x86;
                 } else if (std.mem.eql(u8, option.name, "BUILD_LIBBUSYBOX") or
                     std.mem.eql(u8, option.name, "FEATURE_INDIVIDUAL") or
                     std.mem.eql(u8, option.name, "FEATURE_SHARED_BUSYBOX") or
