@@ -245,6 +245,8 @@ IF_SHA3SUM(APPLET_NOEXEC(sha3sum, md5_sha1_sum, BB_DIR_USR_BIN, BB_SUID_DROP, sh
 /* coreutils/md5_sha1_sum.c */
 IF_SHA256SUM(APPLET_NOEXEC(sha256sum, md5_sha1_sum, BB_DIR_USR_BIN, BB_SUID_DROP, sha256sum))
 /* coreutils/md5_sha1_sum.c */
+IF_SHA384SUM(APPLET_NOEXEC(sha384sum, md5_sha1_sum, BB_DIR_USR_BIN, BB_SUID_DROP, sha384sum))
+/* coreutils/md5_sha1_sum.c */
 IF_SHA512SUM(APPLET_NOEXEC(sha512sum, md5_sha1_sum, BB_DIR_USR_BIN, BB_SUID_DROP, sha512sum))
 /* coreutils/mkdir.c */
 IF_MKDIR(APPLET_NOFORK(mkdir, mkdir, BB_DIR_BIN, BB_SUID_DROP, mkdir))
@@ -682,6 +684,8 @@ IF_ROUTE(APPLET(route, BB_DIR_SBIN, BB_SUID_DROP))
 IF_SLATTACH(APPLET(slattach, BB_DIR_SBIN, BB_SUID_DROP))
 /* networking/ssl_client.c */
 IF_SSL_CLIENT(APPLET(ssl_client, BB_DIR_USR_BIN, BB_SUID_DROP))
+/* networking/ssl_server.c */
+IF_SSL_SERVER(APPLET(ssl_server, BB_DIR_USR_BIN, BB_SUID_DROP))
 /* networking/tc.c */
 IF_TC(APPLET(tc, BB_DIR_SBIN, BB_SUID_DROP))
 /* networking/tcpudp.c */
@@ -774,6 +778,8 @@ IF_BB_SYSCTL(APPLET_NOEXEC(sysctl, sysctl, BB_DIR_SBIN, BB_SUID_DROP, sysctl))
 IF_TOP(APPLET(top, BB_DIR_USR_BIN, BB_SUID_DROP))
 /* procps/uptime.c */
 IF_UPTIME(APPLET_NOEXEC(uptime, uptime, BB_DIR_USR_BIN, BB_SUID_DROP, uptime))
+/* procps/vmstat.c */
+IF_VMSTAT(APPLET(vmstat, BB_DIR_BIN, BB_SUID_DROP))
 /* procps/watch.c */
 IF_WATCH(APPLET(watch, BB_DIR_BIN, BB_SUID_DROP))
 /* runit/chpst.c */
@@ -904,6 +910,8 @@ IF_IPCS(APPLET_NOEXEC(ipcs, ipcs, BB_DIR_USR_BIN, BB_SUID_DROP, ipcs))
 IF_LAST(APPLET(last, BB_DIR_USR_BIN, BB_SUID_DROP))
 /* util-linux/losetup.c */
 IF_LOSETUP(APPLET_NOEXEC(losetup, losetup, BB_DIR_SBIN, BB_SUID_DROP, losetup))
+/* util-linux/lsblk.c */
+IF_LSBLK(APPLET(lsblk, BB_DIR_USR_BIN, BB_SUID_DROP))
 /* util-linux/lspci.c */
 IF_LSPCI(APPLET_NOEXEC(lspci, lspci, BB_DIR_USR_BIN, BB_SUID_DROP, lspci))
 /* util-linux/lsusb.c */
@@ -980,6 +988,8 @@ IF_UEVENT(APPLET(uevent, BB_DIR_SBIN, BB_SUID_DROP))
 IF_UMOUNT(APPLET_NOEXEC(umount, umount, BB_DIR_BIN, BB_SUID_DROP, umount))
 /* util-linux/unshare.c */
 IF_UNSHARE(APPLET(unshare, BB_DIR_USR_BIN, BB_SUID_DROP))
+/* util-linux/uuidgen.c */
+IF_UUIDGEN(APPLET_NOFORK(uuidgen, uuidgen, BB_DIR_USR_BIN, BB_SUID_DROP, uuidgen))
 /* util-linux/wall.c */
 IF_WALL(APPLET(wall, BB_DIR_USR_BIN, BB_SUID_REQUIRE))
 
