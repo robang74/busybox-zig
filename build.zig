@@ -2,7 +2,6 @@ const std = @import("std");
 const Build = std.Build;
 const KConfig = @import("src/KConfig.zig");
 const bb_config: KConfig = @import("src/BBConfig.zon");
-const ConfigHeader = KConfig.ConfigHeader(@import("src/BBConfig.zig"), bb_config);
 
 pub fn build(b: *Build) void {
     const target = b.standardTargetOptions(.{});
@@ -932,6 +931,13 @@ pub fn build(b: *Build) void {
     });
     b.installArtifact(libbb);
     busybox.linkLibrary(libbb);
+
+    const fmt = b.addFmt(.{ .paths = b.pathList(&.{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    }) });
+    b.step("fmt", "").dependOn(&fmt.step);
 }
 
 const flags = .{
