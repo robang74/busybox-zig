@@ -6,11 +6,10 @@ upstream's GNU Make and Kbuild infrastructure with native `build.zig` steps in Z
 ## Key Features
 
 - **No Kbuild / Make Dependency**: Compiles directly from upstream sources using Zig's C toolchain.
-- **Topologically Sorted `KConfig.zon`**: Stores the full Kconfig option catalog
-  (options, menus, comments, conditional source files) sorted canonically (dependencies placed before dependants).
-- **Target-Aware Configuration**: Directly generates configuration options from `b.options` with sane target-aware defaults (e.g., automatically disabling NOMMU-incompatible features on MMU Linux).
-- **Dynamic Source Tracking (`cfiles`)**: Accurately tracks C and assembly source dependencies parsed from `Kbuild.src` and `//kbuild:` comments, including multiline continuations and conditional compilation gates (`ifeq` / `ifneq`).
-- **Keyword Command-Line Parsers**: Internal tools (`make_autoconf_h`, `gen_build_files`, and `template_file_contents`) use explicit keyword arguments (e.g., `--output=<path>`, `--template=<path>`, `--config=<path>`, `--base-dir=<path>`) rather than relying on brittle positional arguments.
+- **Generated configuration `KConfig.zon`**: The KConfig options of busybox are translated into a
+  `.zon` file, that is stored in this repository. build.zig then loads it at
+  configure time to add inter-dependant options to the zig build and includes the 
+  required zig files based on the enabled features.
 
 ---
 

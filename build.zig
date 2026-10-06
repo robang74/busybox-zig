@@ -274,6 +274,8 @@ pub fn build(b: *Build) void {
 
     var libbb_flags: std.ArrayList([]const u8) = .empty;
     libbb_flags.appendSlice(b.allocator, flags) catch @panic("OOM");
+    if (optimize == .debug)
+        libbb_flags.appendSlice(b.allocator, debug_flags) catch @panic("OOM");
     const ifplugd_val: u1 = if (config_result.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
     const mdev_val: u1 = if (config_result.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
     const uevent_val: u1 = if (config_result.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
@@ -375,31 +377,32 @@ const flags: []const []const u8 = &.{
     "-D_TIME_BITS=64",
     "-DENABLE_LONG_OPTS=1",
     "-DBB_VER=\"1.38.0\"",
-    "-Wall",
-    "-Wshadow",
-    "-Wwrite-strings",
-    "-Wundef",
-    "-Wstrict-prototypes",
-    "-Wunused",
-    "-Wunused-parameter",
-    "-Wunused-function",
-    "-Wunused-value",
-    "-Wmissing-prototypes",
-    "-Wmissing-declarations",
-    "-Wno-format-security",
-    "-Wdeclaration-after-statement",
-    "-Wold-style-definition",
-    "-fno-builtin-strlen",
-    "-fomit-frame-pointer",
-    "-ffunction-sections",
-    "-fdata-sections",
     "-funsigned-char",
-    "-falign-functions=1",
-    "-falign-loops=1",
-    "-fno-unwind-tables",
-    "-fno-asynchronous-unwind-tables",
-    "-fno-builtin-fprintf",
-    "-fno-sanitize=undefined",
+};
+
+const debug_flags: []const []const u8 = &.{
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wno-address-of-packed-member",
+    "-Wno-default-const-init-field-unsafe",
+    "-Wno-default-const-init-var-unsafe",
+    "-Wno-format",
+    "-Wno-gnu-statement-expression",
+    "-Wno-incompatible-pointer-types",
+    "-Wno-initializer-overrides",
+    "-Wno-int-conversion",
+    "-Wno-int-in-bool-context",
+    "-Wno-misleading-indentation",
+    "-Wno-missing-field-initializers",
+    "-Wno-pedantic",
+    "-Wno-sign-compare",
+    "-Wno-string-plus-int",
+    "-Wno-tautological-constant-compare",
+    "-Wno-uninitialized",
+    "-Wno-unknown-attributes",
+    "-Wno-unterminated-string-initialization",
+    "-Wno-unused-but-set-variable",
 };
 
 pub const TemplateFileContents = struct {
