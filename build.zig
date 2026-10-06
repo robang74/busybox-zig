@@ -310,11 +310,14 @@ pub fn build(b: *Build) void {
     b.installArtifact(libbb);
     busybox.linkLibrary(libbb);
 
-    const fmt = b.addFmt(.{ .paths = b.pathList(&.{
-        "build.zig",
-        "build.zig.zon",
-        "src",
-    }) });
+    const fmt = b.addFmt(.{
+        .paths = b.pathList(&.{
+            "build.zig",
+            "build.zig.zon",
+            "src",
+        }),
+        .check = b.option(bool, "fmtcheck", "error on non conforming formatting") orelse false,
+    });
     b.step("fmt", "Format source files").dependOn(&fmt.step);
 
     const test_step = b.step("test", "Run unit tests in all Zig sources");
