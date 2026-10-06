@@ -104,7 +104,7 @@ pub const CFile = struct {
     /// If `conditions` is empty or includes `"y"`, it is unconditionally enabled.
     /// Any negated condition (starting with `!`) acts as an exclusion filter: if active, the file is disabled.
     /// Positive conditions act as an OR filter: at least one must be active for the file to be enabled.
-    pub fn isEnabled(self: CFile, ch: Map) bool {
+    pub fn isEnabled(self: CFile, ch: Result) bool {
         if (self.conditions.len == 0) return true;
 
         var has_positives = false;
@@ -121,7 +121,7 @@ pub const CFile = struct {
                 raw_name;
 
             var is_active = false;
-            if (ch.get(opt_name)) |val| {
+            if (ch.map.get(opt_name)) |val| {
                 is_active = switch (val) {
                     .BOOL => |b| b,
                     .INT => |i| i != 0,
@@ -781,10 +781,8 @@ pub fn topologicalSort(allocator: std.mem.Allocator, options: []Option) ![]Optio
     return result;
 }
 
-pub const Map = std.array_hash_map.String(OptValue);
-
 /// Evaluates whether an option's prerequisite dependencies are satisfied.
-pub fn areDependenciesSatisfied(dependencies: []const Dependency, map: Map) bool {
+pub fn areDependenciesSatisfied(dependencies: []const Dependency, map: Result.Map) bool {
     if (dependencies.len == 0) return true;
 
     // Check negated dependencies: all negated dependencies must be satisfied (!X means X must be false)
@@ -824,10 +822,33 @@ pub fn areDependenciesSatisfied(dependencies: []const Dependency, map: Map) bool
     return true;
 }
 
+pub const Result = struct {
+    const Map = std.array_hash_map.String(OptValue);
+
+    map: Map,
+
+    pub fn toText(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
+        // Format active configuration into a line-delimited config file (removing JSON concept)
+        var config_text = std.ArrayList(u8).empty;
+        var it = self.map.iterator();
+        while (it.next()) |entry| {
+            switch (entry.value_ptr.*) {
+                .BOOL => |v| try config_text.print(allocator, "{s} BOOL {s}\n", .{ entry.key_ptr.*, if (v) "y" else "n" }),
+                .STRING => |v| try config_text.print(allocator, "{s} STRING \"{s}\"\n", .{ entry.key_ptr.*, v }),
+                .INT => |v| try config_text.print(allocator, "{s} INT {d}\n", .{ entry.key_ptr.*, v }),
+                .HEX => |v| try config_text.print(allocator, "{s} HEX {s}\n", .{ entry.key_ptr.*, v }),
+                .TRISTATE => |v| try config_text.print(allocator, "{s} TRISTATE {s}\n", .{ entry.key_ptr.*, @tagName(v) }),
+                .UNKNOWN => {},
+            }
+        }
+        return config_text.toOwnedSlice(allocator);
+    }
+};
+
 /// Populates an active configuration map using `std.Build` options with sane defaults
 /// based on the selected target and prerequisite dependency constraints.
-pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) Map {
-    var map: Map = Map.init(b.allocator, &.{}, &.{}) catch @panic("OOM");
+pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) Result {
+    var map = Result.Map.init(b.allocator, &.{}, &.{}) catch @panic("OOM");
     var selected = std.StringHashMap(void).init(b.allocator);
     defer selected.deinit();
 
@@ -922,7 +943,9 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
             .UNKNOWN => continue,
         }
     }
-    return map;
+    return .{
+        .map = map,
+    };
 }
 
 test "KConfig default empty initialization" {
@@ -969,7 +992,7 @@ test "topologicalSort orders dependencies before dependants" {
 
 test "CFile isEnabled evaluation" {
     const allocator = std.testing.allocator;
-    var map = Map.init(allocator, &.{}, &.{}) catch unreachable;
+    var map = Result.Map.init(allocator, &.{}, &.{}) catch unreachable;
     defer map.deinit(allocator);
 
     try map.put(allocator, "ECHO", .{ .BOOL = true });

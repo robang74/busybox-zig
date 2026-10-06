@@ -29,23 +29,11 @@ pub fn build(b: *Build) void {
     const headers = b.step("headers", "install generated headers");
 
     // Resolve active configuration map with sane defaults based on selected target and options
-    const ch = config.addOptions(b, target);
+    const config_result = config.addOptions(b, target);
 
-    // Format active configuration into a line-delimited config file (removing JSON concept)
-    var config_text = std.ArrayList(u8).empty;
-    var it = ch.iterator();
-    while (it.next()) |entry| {
-        switch (entry.value_ptr.*) {
-            .BOOL => |v| config_text.print(b.allocator, "{s} BOOL {s}\n", .{ entry.key_ptr.*, if (v) "y" else "n" }) catch @panic("OOM"),
-            .STRING => |v| config_text.print(b.allocator, "{s} STRING \"{s}\"\n", .{ entry.key_ptr.*, v }) catch @panic("OOM"),
-            .INT => |v| config_text.print(b.allocator, "{s} INT {d}\n", .{ entry.key_ptr.*, v }) catch @panic("OOM"),
-            .HEX => |v| config_text.print(b.allocator, "{s} HEX {s}\n", .{ entry.key_ptr.*, v }) catch @panic("OOM"),
-            .TRISTATE => |v| config_text.print(b.allocator, "{s} TRISTATE {s}\n", .{ entry.key_ptr.*, @tagName(v) }) catch @panic("OOM"),
-            .UNKNOWN => {},
-        }
-    }
+    const config_text = config_result.toText(b.allocator) catch @panic("OOM");
     const config_wf = b.addWriteFiles();
-    const config_file = config_wf.add("config.txt", config_text.items);
+    const config_file = config_wf.add("config.txt", config_text);
 
     // Generate autoconf_inner.h iteratively at runtime to avoid heavy comptime loops
     const make_autoconf_h = b.addExecutable(.{
@@ -281,15 +269,15 @@ pub fn build(b: *Build) void {
 
     var libbb_flags: std.ArrayList([]const u8) = .empty;
     libbb_flags.appendSlice(b.allocator, flags) catch @panic("OOM");
-    const ifplugd_val: u1 = if (ch.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
-    const mdev_val: u1 = if (ch.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
-    const uevent_val: u1 = if (ch.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
+    const ifplugd_val: u1 = if (config_result.map.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
+    const mdev_val: u1 = if (config_result.map.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
+    const uevent_val: u1 = if (config_result.map.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
     libbb_flags.append(b.allocator, b.fmt("-DENABLE_IFPLUGD={d}", .{ifplugd_val})) catch @panic("OOM");
     libbb_flags.append(b.allocator, b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{mdev_val})) catch @panic("OOM");
     libbb_flags.append(b.allocator, b.fmt("-DENABLE_UEVENT={d}", .{uevent_val})) catch @panic("OOM");
 
     for (config.cfiles) |cfile| {
-        if (cfile.isEnabled(ch)) {
+        if (cfile.isEnabled(config_result)) {
             const wrap_content = b.fmt("#include \"autoconf.h\"\n#include \"{s}\"\n", .{cfile.name});
             const wrap_file = h_wf.add(b.fmt("wrap/{s}", .{cfile.name}), wrap_content);
             if (std.mem.startsWith(u8, cfile.name, "libbb/")) {
