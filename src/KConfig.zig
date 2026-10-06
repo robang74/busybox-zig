@@ -1007,7 +1007,8 @@ test "CFile isEnabled evaluation" {
     const cfile2 = CFile{ .name = "coreutils/false.c", .conditions = &.{"FALSE"} };
     const cfile_uncond = CFile{ .name = "libbb/common.c", .conditions = &.{} };
 
-    try std.testing.expect(cfile1.isEnabled(map));
-    try std.testing.expect(!cfile2.isEnabled(map));
-    try std.testing.expect(cfile_uncond.isEnabled(map));
+    const res = Result{ .map = map };
+    try std.testing.expect(cfile1.isEnabled(res));
+    try std.testing.expect(!cfile2.isEnabled(res));
+    try std.testing.expect(cfile_uncond.isEnabled(res));
 }

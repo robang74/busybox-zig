@@ -37,6 +37,38 @@ Test the build:
 ./zig-out/bin/busybox echo "Hello from Zig BusyBox!"
 ```
 
+### Cross-Compilation
+
+To cross-compile for any supported architecture, specify the `-Dtarget` flag:
+
+```bash
+zig build -Dtarget=aarch64-linux-musl
+```
+
+### Supported Targets
+
+All targets listed below are tested and verified to compile cleanly with the native Zig build system:
+
+| Architecture            | Target Triple              | Libc  | Linkage | Status   |
+| :---------------------- | :------------------------- | :---- | :------ | :------- |
+| **x86_64**              | `x86_64-linux-musl`        | musl  | Static  | Verified |
+| **x86_64**              | `x86_64-linux-gnu`         | glibc | Dynamic | Verified |
+| **x86 (i386)**          | `x86-linux-musl`           | musl  | Static  | Verified |
+| **x86 (i386)**          | `x86-linux-gnu`            | glibc | Dynamic | Verified |
+| **AArch64 (ARM64)**     | `aarch64-linux-musl`       | musl  | Static  | Verified |
+| **AArch64 (ARM64)**     | `aarch64-linux-gnu`        | glibc | Dynamic | Verified |
+| **ARM (Hard Float)**    | `arm-linux-musleabihf`     | musl  | Static  | Verified |
+| **ARM (Soft Float)**    | `arm-linux-musleabi`       | musl  | Static  | Verified |
+| **RISC-V (64-bit)**     | `riscv64-linux-musl`       | musl  | Static  | Verified |
+| **RISC-V (64-bit)**     | `riscv64-linux-gnu`        | glibc | Dynamic | Verified |
+| **RISC-V (32-bit)**     | `riscv32-linux-musl`       | musl  | Static  | Verified |
+| **PowerPC (64-bit LE)** | `powerpc64le-linux-musl`   | musl  | Static  | Verified |
+| **MIPS (32-bit LE)**    | `mipsel-linux-musleabi`    | musl  | Static  | Verified |
+| **MIPS (64-bit LE)**    | `mips64el-linux-muslabi64` | musl  | Static  | Verified |
+| **s390x (IBM Z)**       | `s390x-linux-musl`         | musl  | Static  | Verified |
+| **LoongArch (64-bit)**  | `loongarch64-linux-musl`   | musl  | Static  | Verified |
+
+
 ### Install Generated Headers
 
 Generate and install C headers (`autoconf_inner.h`, `applet_tables.h`, `NUM_APPLETS.h`, etc.):

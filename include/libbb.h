@@ -1,5 +1,11 @@
 #include "autoconf.h"
-#include <sys/syscall.h>
+#if defined(__has_include)
+# if __has_include(<sys/syscall.h>)
+#  include <sys/syscall.h>
+# endif
+#else
+# include <sys/syscall.h>
+#endif
 #ifndef SYS_settimeofday
 # if defined(SYS_settimeofday_time32)
 #  define SYS_settimeofday SYS_settimeofday_time32
