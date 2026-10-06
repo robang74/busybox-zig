@@ -1,13 +1,13 @@
 # BusyBox built with Zig Build
 
-A native Zig build system for [BusyBox](https://busybox.net/), completely replacing upstream's GNU Make and Kbuild infrastructure with native `build.zig` steps in Zig 0.17.
+A native Zig build system for [BusyBox](https://busybox.net/), completely replacing
+upstream's GNU Make and Kbuild infrastructure with native `build.zig` steps in Zig 0.17.
 
 ## Key Features
 
 - **No Kbuild / Make Dependency**: Compiles directly from upstream sources using Zig's C toolchain.
-- **Topologically Sorted `KConfig.zon`**: Stores the full Kconfig option catalog (options, menus, comments, conditional source files) sorted canonically using Kahn's topological sorting algorithm (dependencies placed before dependants).
-- **Default-Empty Initialization**: The type backing `src/KConfig.zon` (`KConfig`) supports default-empty initialization (`.{}`), allowing the configuration database to be removed, cleared, and regenerated cleanly from upstream sources.
-- **Fast Runtime Header Generation**: Replaces compile-time `ConfigHeader` (which exhausts `@setEvalBranchQuota`) with iterative runtime header generation via `make_autoconf_h`.
+- **Topologically Sorted `KConfig.zon`**: Stores the full Kconfig option catalog
+  (options, menus, comments, conditional source files) sorted canonically (dependencies placed before dependants).
 - **Target-Aware Configuration**: Directly generates configuration options from `b.options` with sane target-aware defaults (e.g., automatically disabling NOMMU-incompatible features on MMU Linux).
 - **Dynamic Source Tracking (`cfiles`)**: Accurately tracks C and assembly source dependencies parsed from `Kbuild.src` and `//kbuild:` comments, including multiline continuations and conditional compilation gates (`ifeq` / `ifneq`).
 - **Keyword Command-Line Parsers**: Internal tools (`make_autoconf_h`, `gen_build_files`, and `template_file_contents`) use explicit keyword arguments (e.g., `--output=<path>`, `--template=<path>`, `--config=<path>`, `--base-dir=<path>`) rather than relying on brittle positional arguments.
