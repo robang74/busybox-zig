@@ -474,7 +474,7 @@ pub fn main(init: std.process.Init) !void {
                     }
                 }
                 if (std.mem.startsWith(u8, line, "//usage:")) {
-                    const uline = line["//usage:".len..];
+                    const uline = std.mem.trimEnd(u8, line["//usage:".len..], " \t\r\n");
                     if (uline.len > 0 and (uline[0] == ' ' or uline[0] == '\t')) {
                         try usage_h.print("{s} \\\n", .{uline});
                     } else {

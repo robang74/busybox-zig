@@ -10358,6 +10358,7 @@
             "PKILL",
             "SED",
         } },
+        .{ .name = "libbb/yescrypt/y.c", .conditions = .{"USE_BB_CRYPT_YES"} },
         .{ .name = "libpwdgrp/pwd_grp.c", .conditions = .{"USE_BB_PWD_GRP"} },
         .{ .name = "libpwdgrp/uidgid_get.c" },
         .{ .name = "loginutils/add-remove-shell.c", .conditions = .{ "ADD_SHELL", "REMOVE_SHELL" } },

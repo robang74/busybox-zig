@@ -109,6 +109,7 @@ pub fn build(b: *Build) void {
         "init",
         "klibc-utils",
         "libbb",
+        "libbb/yescrypt",
         "libpwdgrp",
         "loginutils",
         "mailutils",
@@ -268,9 +269,11 @@ pub fn build(b: *Build) void {
     busybox.addIncludePath(busybox_dep.path(""));
     busybox.addIncludePath(busybox_dep.path("include"));
     busybox.addIncludePath(busybox_dep.path("libbb"));
+    busybox.addIncludePath(busybox_dep.path("libbb/yescrypt"));
     libbbmod.addIncludePath(busybox_dep.path(""));
     libbbmod.addIncludePath(busybox_dep.path("include"));
     libbbmod.addIncludePath(busybox_dep.path("libbb"));
+    libbbmod.addIncludePath(busybox_dep.path("libbb/yescrypt"));
 
     var libbb_flags: std.ArrayList([]const u8) = .empty;
     libbb_flags.appendSlice(b.allocator, flags) catch @panic("OOM");
@@ -323,7 +326,7 @@ const flags: []const []const u8 = &.{
     "-D_FILE_OFFSET_BITS=64",
     "-D_TIME_BITS=64",
     "-DENABLE_LONG_OPTS=1",
-    "-DBB_VER=\"1.37.0\"",
+    "-DBB_VER=\"1.38.0\"",
     "-Wall",
     "-Wshadow",
     "-Wwrite-strings",

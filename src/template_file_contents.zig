@@ -38,6 +38,25 @@ pub fn main(init: std.process.Init) !void {
     const infile = try cwd.readFileAlloc(io, inpath, gpa, .unlimited);
     defer gpa.free(infile);
 
+    // Sanitize broken line continuations: backslash followed by spaces/tabs before newline
+    var sanitized = std.ArrayList(u8).empty;
+    defer sanitized.deinit(gpa);
+    var s_i: usize = 0;
+    while (s_i < infile.len) {
+        if (infile[s_i] == '\\') {
+            var s_j = s_i + 1;
+            while (s_j < infile.len and (infile[s_j] == ' ' or infile[s_j] == '\t')) : (s_j += 1) {}
+            if (s_j < infile.len and (infile[s_j] == '\n' or infile[s_j] == '\r')) {
+                try sanitized.append(gpa, '\\');
+                s_i = s_j;
+                continue;
+            }
+        }
+        try sanitized.append(gpa, infile[s_i]);
+        s_i += 1;
+    }
+    const clean_infile = sanitized.items;
+
     const outfile = try cwd.createFile(io, outpath, .{});
     defer outfile.close(io);
 
@@ -79,8 +98,8 @@ pub fn main(init: std.process.Init) !void {
     }
 
     var in_pos: usize = 0;
-    while (in_pos < infile.len) {
-        const infile_rest = infile[in_pos..];
+    while (in_pos < clean_infile.len) {
+        const infile_rest = clean_infile[in_pos..];
         var arg_pos: usize = 0;
         var key_pos: usize = std.math.maxInt(usize);
         var found_key: ?usize = null;
@@ -106,7 +125,7 @@ pub fn main(init: std.process.Init) !void {
             values_used.items[next_key_pos] += 1;
         } else {
             try writer.writeAll(infile_rest);
-            in_pos = infile.len;
+            in_pos = clean_infile.len;
         }
     }
     var found_unused: bool = false;
