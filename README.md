@@ -10,7 +10,7 @@ A native Zig build system for [BusyBox](https://busybox.net/), completely replac
 - **Fast Runtime Header Generation**: Replaces compile-time `ConfigHeader` (which exhausts `@setEvalBranchQuota`) with iterative runtime header generation via `make_autoconf_h`.
 - **Target-Aware Configuration**: Directly generates configuration options from `b.options` with sane target-aware defaults (e.g., automatically disabling NOMMU-incompatible features on MMU Linux).
 - **Dynamic Source Tracking (`cfiles`)**: Accurately tracks C and assembly source dependencies parsed from `Kbuild.src` and `//kbuild:` comments, including multiline continuations and conditional compilation gates (`ifeq` / `ifneq`).
-- **Keyword Command-Line Parsers**: Internal tools (`make_autoconf_h` and `gen_build_files`) use explicit keyword arguments (e.g., `--output=<path>`, `--config=<path>`, `--base-dir=<path>`) rather than relying on brittle positional arguments.
+- **Keyword Command-Line Parsers**: Internal tools (`make_autoconf_h`, `gen_build_files`, and `template_file_contents`) use explicit keyword arguments (e.g., `--output=<path>`, `--template=<path>`, `--config=<path>`, `--base-dir=<path>`) rather than relying on brittle positional arguments.
 
 ---
 
@@ -87,7 +87,7 @@ Because `KConfig` defaults all fields to empty slices, `src/KConfig.zon` can be 
 
 ### Regeneration Workflow
 
-1. **Reset `src/KConfig.zon` to empty**:
+1. **optionally reset `src/KConfig.zon` to empty**:
 
    ```bash
    printf ".{}\n" > src/KConfig.zon

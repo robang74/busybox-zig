@@ -416,38 +416,37 @@ pub const TemplateFileContents = struct {
             }),
         });
         const run_exe = b.addRunArtifact(exe);
-        run_exe.addFileArg(src);
-        const out = run_exe.addOutputFileArg(basename);
+        run_exe.addPrefixedFileArg("--template=", src);
+        const out = run_exe.addPrefixedOutputFileArg("--output=", basename);
         inline for (comptime std.meta.fieldNames(@TypeOf(args))) |field| {
             const value = @field(args, field);
-            run_exe.addArg(field);
-            addArg(b, run_exe, value);
+            addArg(b, run_exe, field, value);
         }
         return out;
     }
 
-    fn addArg(b: *Build, run_exe: *Build.Step.Run, value: anytype) void {
+    fn addArg(b: *Build, run_exe: *Build.Step.Run, field: []const u8, value: anytype) void {
         const V = @TypeOf(value);
         const Vinfo = @typeInfo(V);
         if (Vinfo == .optional) {
             if (value) |v| {
-                addArg(b, run_exe, v);
+                addArg(b, run_exe, field, v);
             } else {
-                run_exe.addArg("b:");
+                run_exe.addArg(b.fmt("--bytes={s}=", .{field}));
             }
         } else if (V == Build.LazyPath) {
-            run_exe.addPrefixedFileArg("f:", value);
+            run_exe.addPrefixedFileArg(b.fmt("--file={s}=", .{field}), value);
         } else if (Vinfo == .pointer and
             (@typeInfo(Vinfo.pointer.child) == .array or Vinfo.pointer.size == .slice))
         {
-            run_exe.addArg(b.fmt("b:{s}", .{value}));
+            run_exe.addArg(b.fmt("--bytes={s}={s}", .{ field, value }));
         } else if (comptime std.mem.containsAtLeast(std.meta.Tag(std.builtin.Type), &.{
             .int,
             .float,
             .comptime_int,
             .comptime_float,
         }, 1, &.{Vinfo})) {
-            run_exe.addArg(b.fmt("b:{d}", .{value}));
+            run_exe.addArg(b.fmt("--bytes={s}={d}", .{ field, value }));
         } else {
             std.log.err("field: {s} {any}", .{ @typeName(V), value });
             @panic("UNKNOWN FIELD");
