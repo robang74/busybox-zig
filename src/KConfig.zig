@@ -104,7 +104,7 @@ pub const CFile = struct {
     /// If `conditions` is empty or includes `"y"`, it is unconditionally enabled.
     /// Any negated condition (starting with `!`) acts as an exclusion filter: if active, the file is disabled.
     /// Positive conditions act as an OR filter: at least one must be active for the file to be enabled.
-    pub fn isEnabled(self: CFile, ch: Result) bool {
+    pub fn isEnabled(self: CFile, result: Result) bool {
         if (self.conditions.len == 0) return true;
 
         var has_positives = false;
@@ -121,7 +121,7 @@ pub const CFile = struct {
                 raw_name;
 
             var is_active = false;
-            if (ch.map.get(opt_name)) |val| {
+            if (result.get(opt_name)) |val| {
                 is_active = switch (val) {
                     .BOOL => |b| b,
                     .INT => |i| i != 0,
@@ -822,10 +822,15 @@ pub fn areDependenciesSatisfied(dependencies: []const Dependency, map: Result.Ma
     return true;
 }
 
+/// result of all options added to std.Build
 pub const Result = struct {
     const Map = std.array_hash_map.String(OptValue);
 
     map: Map,
+
+    pub fn get(self: @This(), key: []const u8) ?OptValue {
+        return self.map.get(key);
+    }
 
     pub fn toText(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
         // Format active configuration into a line-delimited config file (removing JSON concept)

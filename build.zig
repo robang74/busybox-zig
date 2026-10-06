@@ -91,7 +91,6 @@ pub fn build(b: *Build) void {
     const gen_build_files = b.addRunArtifact(gen_build_files_exe);
     const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
     const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
-    const autoconf_if = gen_build_files.addPrefixedOutputFileArg("--output-autoconf-if=", "autoconf_if.h");
     const kconfig_in = gen_build_files.addPrefixedOutputFileArg("--output-config-in=", "Config.in");
     const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
     gen_build_files.addPrefixedDirectoryArg("--base-dir=", busybox_dep.path(""));
@@ -130,8 +129,6 @@ pub fn build(b: *Build) void {
         gen_build_files.addPrefixedDirectoryArg("--input-dir=", busybox_dep.path(bbpath));
     }
 
-    _ = h_wf.addCopyFile(autoconf_if, "include/autoconf_if.h");
-    headers.dependOn(&b.addInstallHeaderFile(autoconf_if, "autoconf_if.h").step);
     update_src_step.addCopyFileToSource(kconfig_zon, "src/KConfig.zon");
 
     const applets_h = TemplateFileContents.run(
@@ -277,9 +274,9 @@ pub fn build(b: *Build) void {
 
     var libbb_flags: std.ArrayList([]const u8) = .empty;
     libbb_flags.appendSlice(b.allocator, flags) catch @panic("OOM");
-    const ifplugd_val: u1 = if (config_result.map.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
-    const mdev_val: u1 = if (config_result.map.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
-    const uevent_val: u1 = if (config_result.map.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
+    const ifplugd_val: u1 = if (config_result.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
+    const mdev_val: u1 = if (config_result.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
+    const uevent_val: u1 = if (config_result.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
     libbb_flags.append(b.allocator, b.fmt("-DENABLE_IFPLUGD={d}", .{ifplugd_val})) catch @panic("OOM");
     libbb_flags.append(b.allocator, b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{mdev_val})) catch @panic("OOM");
     libbb_flags.append(b.allocator, b.fmt("-DENABLE_UEVENT={d}", .{uevent_val})) catch @panic("OOM");
