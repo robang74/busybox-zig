@@ -856,7 +856,8 @@ pub fn addMap(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) Ma
                     std.mem.eql(u8, option.name, "FEATURE_LIBBUSYBOX_STATIC") or
                     std.mem.eql(u8, option.name, "FEATURE_SH_EMBEDDED_SCRIPTS") or
                     std.mem.eql(u8, option.name, "SELINUX") or
-                    std.mem.eql(u8, option.name, "TC"))
+                    std.mem.eql(u8, option.name, "TC") or
+                    std.mem.eql(u8, option.name, "FEATURE_NSLOOKUP_BIG"))
                 {
                     baseline_default = false;
                 }

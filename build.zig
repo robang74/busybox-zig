@@ -55,8 +55,8 @@ pub fn build(b: *Build) void {
         }),
     });
     const make_autoconf_run = b.addRunArtifact(make_autoconf_h);
-    const autoconf_h = make_autoconf_run.addOutputFileArg("autoconf_inner.h");
-    make_autoconf_run.addFileArg(config_file);
+    const autoconf_h = make_autoconf_run.addPrefixedOutputFileArg("--output=", "autoconf_inner.h");
+    make_autoconf_run.addPrefixedFileArg("--config=", config_file);
     headers.dependOn(&b.addInstallHeaderFile(autoconf_h, "autoconf_inner.h").step);
 
     const autoconf_inner_include = autoconf_h.dirname();
@@ -99,11 +99,11 @@ pub fn build(b: *Build) void {
         }),
     });
     const gen_build_files = b.addRunArtifact(gen_build_files_exe);
-    const applet_h_insert = gen_build_files.addOutputFileArg("applet_insert.h");
-    const autoconf_if = gen_build_files.addOutputFileArg("autoconf_if.h");
-    const kconfig_in = gen_build_files.addOutputFileArg("Config.in");
-    const kconfig_zon = gen_build_files.addOutputFileArg("KConfig.zon");
-    gen_build_files.addDirectoryArg(busybox_dep.path(""));
+    const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
+    const autoconf_if = gen_build_files.addPrefixedOutputFileArg("--output-autoconf-if=", "autoconf_if.h");
+    const kconfig_in = gen_build_files.addPrefixedOutputFileArg("--output-config-in=", "Config.in");
+    const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
+    gen_build_files.addPrefixedDirectoryArg("--base-dir=", busybox_dep.path(""));
     inline for (&.{
         "applets",
         "archival",
@@ -135,7 +135,7 @@ pub fn build(b: *Build) void {
         "util-linux",
         "util-linux/volume_id",
     }) |bbpath| {
-        gen_build_files.addDirectoryArg(busybox_dep.path(bbpath));
+        gen_build_files.addPrefixedDirectoryArg("--input-dir=", busybox_dep.path(bbpath));
     }
 
     _ = h_wf.addCopyFile(autoconf_if, "include/autoconf_if.h");

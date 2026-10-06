@@ -4,14 +4,20 @@
 //! - `applet_insert.h`: injected into `include/applets.h`
 //! - `autoconf_if.h`: fallback `#define IF_*` macros
 //! - `Config.in`: concatenated master Kconfig file
-//! - `BBConfig.zon`: serialized `KConfig` database containing all options (canonically sorted),
+//! - `KConfig.zon`: serialized `KConfig` database containing all options (canonically sorted),
 //!   menus, comments, and conditional source files (`cfiles`).
 
 const std = @import("std");
 const KConfig = @import("KConfig.zig");
 
 const usage =
-    \\usage: gen_build_files <applets_h> <autoconf_if> <config_in> <config_zon> <input_base> [dir1 dir2 ...]
+    \\usage: gen_build_files
+    \\  --output-applets-h=<path>
+    \\  --output-autoconf-if=<path>
+    \\  --output-config-in=<path>
+    \\  --output-kconfig-zon=<path>
+    \\  --base-dir=<path>
+    \\  [--input-dir=<path> ...]
     \\
 ;
 
@@ -21,6 +27,8 @@ const KbuildScanner = struct {
     io: std.Io,
     basedir: std.Io.Dir,
     cfile_map: std.StringHashMap(std.ArrayList([]const u8)),
+    current_guard: ?[]const u8 = null,
+    current_file: ?[]const u8 = null,
 
     fn init(arena: std.mem.Allocator, io: std.Io, basedir: std.Io.Dir) KbuildScanner {
         return .{
@@ -28,10 +36,12 @@ const KbuildScanner = struct {
             .io = io,
             .basedir = basedir,
             .cfile_map = std.StringHashMap(std.ArrayList([]const u8)).init(arena),
+            .current_guard = null,
+            .current_file = null,
         };
     }
 
-    fn addFileCondition(self: *KbuildScanner, target: []const u8, cond: []const u8) !void {
+    fn addFileCondition(self: *KbuildScanner, target: []const u8, cond: []const u8, guard: ?[]const u8) !void {
         const clean_cond = if (std.mem.startsWith(u8, cond, "CONFIG_"))
             cond["CONFIG_".len..]
         else
@@ -42,10 +52,29 @@ const KbuildScanner = struct {
             gop.value_ptr.* = std.ArrayList([]const u8).empty;
         }
 
+        var exists = false;
         for (gop.value_ptr.items) |c| {
-            if (std.mem.eql(u8, c, clean_cond)) return;
+            if (std.mem.eql(u8, c, clean_cond)) {
+                exists = true;
+                break;
+            }
         }
-        try gop.value_ptr.append(self.arena, try self.arena.dupe(u8, clean_cond));
+        if (!exists) {
+            try gop.value_ptr.append(self.arena, try self.arena.dupe(u8, clean_cond));
+        }
+
+        if (guard) |g| {
+            var guard_exists = false;
+            for (gop.value_ptr.items) |c| {
+                if (std.mem.eql(u8, c, g)) {
+                    guard_exists = true;
+                    break;
+                }
+            }
+            if (!guard_exists) {
+                try gop.value_ptr.append(self.arena, try self.arena.dupe(u8, g));
+            }
+        }
     }
 
     fn parseKbuildLine(
@@ -57,11 +86,53 @@ const KbuildScanner = struct {
         const trimmed = std.mem.trim(u8, line, &std.ascii.whitespace);
         if (trimmed.len == 0 or std.mem.startsWith(u8, trimmed, "#")) return;
 
+        // Check for ifeq / ifneq conditional directives
+        if (std.mem.startsWith(u8, trimmed, "ifeq ") or std.mem.startsWith(u8, trimmed, "ifneq ")) {
+            const is_eq = std.mem.startsWith(u8, trimmed, "ifeq ");
+            const rest = std.mem.trim(u8, trimmed[5..], &std.ascii.whitespace);
+            if (std.mem.startsWith(u8, rest, "(") and std.mem.endsWith(u8, rest, ")")) {
+                const inner = rest[1 .. rest.len - 1];
+                if (std.mem.indexOf(u8, inner, ",")) |comma_pos| {
+                    const arg1 = std.mem.trim(u8, inner[0..comma_pos], &std.ascii.whitespace);
+                    const arg2 = std.mem.trim(u8, inner[comma_pos + 1 ..], &std.ascii.whitespace);
+                    if (std.mem.eql(u8, arg2, "y") and std.mem.startsWith(u8, arg1, "$(") and std.mem.endsWith(u8, arg1, ")")) {
+                        var sym = arg1[2 .. arg1.len - 1];
+                        if (std.mem.startsWith(u8, sym, "CONFIG_")) {
+                            sym = sym["CONFIG_".len..];
+                        }
+                        if (is_eq) {
+                            self.current_guard = try self.arena.dupe(u8, sym);
+                        } else {
+                            self.current_guard = try std.fmt.allocPrint(self.arena, "!{s}", .{sym});
+                        }
+                        return;
+                    }
+                }
+            }
+            return;
+        }
+
+        if (std.mem.eql(u8, trimmed, "else")) {
+            if (self.current_guard) |g| {
+                if (std.mem.startsWith(u8, g, "!")) {
+                    self.current_guard = try self.arena.dupe(u8, g[1..]);
+                } else {
+                    self.current_guard = try std.fmt.allocPrint(self.arena, "!{s}", .{g});
+                }
+            }
+            return;
+        }
+
+        if (std.mem.eql(u8, trimmed, "endif")) {
+            self.current_guard = null;
+            return;
+        }
+
         // Check for variable assignment: VAR := VAL
         if (std.mem.indexOf(u8, trimmed, ":=")) |pos| {
             const var_name = std.mem.trim(u8, trimmed[0..pos], &std.ascii.whitespace);
             const var_val = std.mem.trim(u8, trimmed[pos + 2 ..], &std.ascii.whitespace);
-            try vars.put(var_name, var_val);
+            try vars.put(try self.arena.dupe(u8, var_name), try self.arena.dupe(u8, var_val));
             if (std.mem.startsWith(u8, var_name, "lib-") or std.mem.startsWith(u8, var_name, "obj-")) {
                 try self.handleTargetAssignment(var_name, var_val, input_dir_stripped, vars);
             }
@@ -133,13 +204,22 @@ const KbuildScanner = struct {
         else
             try std.fmt.allocPrint(self.arena, "{s}.S", .{obj_base});
 
+        const should_apply_guard = blk: {
+            if (self.current_guard == null) break :blk false;
+            if (self.current_file) |cf| {
+                break :blk std.mem.startsWith(u8, obj_base, cf);
+            }
+            break :blk true;
+        };
+        const active_guard = if (should_apply_guard) self.current_guard else null;
+
         if (self.basedir.access(self.io, rel_c, .{})) |_| {
-            try self.addFileCondition(rel_c, cond);
+            try self.addFileCondition(rel_c, cond, active_guard);
             return;
         } else |_| {}
 
         if (self.basedir.access(self.io, rel_s, .{})) |_| {
-            try self.addFileCondition(rel_s, cond);
+            try self.addFileCondition(rel_s, cond, active_guard);
             return;
         } else |_| {}
     }
@@ -193,38 +273,65 @@ pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(arena);
     const cwd = std.Io.Dir.cwd();
 
-    if (args.len <= 5) {
+    var applets_h_path: ?[]const u8 = null;
+    var autoconf_if_path: ?[]const u8 = null;
+    var kconfig_in_path: ?[]const u8 = null;
+    var kconfig_zon_path: ?[]const u8 = null;
+    var input_base: ?[]const u8 = null;
+    var inpaths = std.ArrayList([]const u8).empty;
+
+    for (args[1..]) |arg| {
+        if (std.mem.startsWith(u8, arg, "--output-applets-h=")) {
+            applets_h_path = arg["--output-applets-h=".len..];
+        } else if (std.mem.startsWith(u8, arg, "--output-autoconf-if=")) {
+            autoconf_if_path = arg["--output-autoconf-if=".len..];
+        } else if (std.mem.startsWith(u8, arg, "--output-config-in=")) {
+            kconfig_in_path = arg["--output-config-in=".len..];
+        } else if (std.mem.startsWith(u8, arg, "--output-kconfig-zon=")) {
+            kconfig_zon_path = arg["--output-kconfig-zon=".len..];
+        } else if (std.mem.startsWith(u8, arg, "--base-dir=")) {
+            input_base = arg["--base-dir=".len..];
+        } else if (std.mem.startsWith(u8, arg, "--input-dir=")) {
+            try inpaths.append(arena, arg["--input-dir=".len..]);
+        } else if (std.mem.eql(u8, arg, "-h") or std.mem.eql(u8, arg, "--help")) {
+            try std.Io.File.stdout().writeStreamingAll(io, usage);
+            return;
+        } else {
+            std.log.err("unrecognized argument: {s}", .{arg});
+            try std.Io.File.stdout().writeStreamingAll(io, usage);
+            std.process.exit(1);
+        }
+    }
+
+    if (applets_h_path == null or autoconf_if_path == null or kconfig_in_path == null or kconfig_zon_path == null or input_base == null) {
         try std.Io.File.stdout().writeStreamingAll(io, usage);
-        std.log.err("not enough arguments. expected 5 or more, got {d}", .{args.len});
+        if (applets_h_path == null) std.log.err("missing required option: --output-applets-h=<path>", .{});
+        if (autoconf_if_path == null) std.log.err("missing required option: --output-autoconf-if=<path>", .{});
+        if (kconfig_in_path == null) std.log.err("missing required option: --output-config-in=<path>", .{});
+        if (kconfig_zon_path == null) std.log.err("missing required option: --output-kconfig-zon=<path>", .{});
+        if (input_base == null) std.log.err("missing required option: --base-dir=<path>", .{});
         std.process.exit(1);
     }
 
-    const applets_h_path = args[1];
-    const autoconf_if_path = args[2];
-    const kconfig_in_path = args[3];
-    const kconfig_zon_path = args[4];
-    const input_base = args[5];
-    const inpaths = args[6..];
-
-    const applets_h_fd = try cwd.createFile(io, applets_h_path, .{});
+    const applets_h_fd = try cwd.createFile(io, applets_h_path.?, .{});
     defer applets_h_fd.close(io);
     var applets_h_buf: [4096]u8 = undefined;
     var applets_h_w = applets_h_fd.writer(io, &applets_h_buf);
     const applets_h = &applets_h_w.interface;
 
-    const autoconf_if_fd = try cwd.createFile(io, autoconf_if_path, .{});
+    const autoconf_if_fd = try cwd.createFile(io, autoconf_if_path.?, .{});
     defer autoconf_if_fd.close(io);
     var autoconf_if_buf: [4096]u8 = undefined;
     var autoconf_if_w = autoconf_if_fd.writer(io, &autoconf_if_buf);
     const autoconf_if = &autoconf_if_w.interface;
 
-    const kconfig_in_fd = try cwd.createFile(io, kconfig_in_path, .{});
+    const kconfig_in_fd = try cwd.createFile(io, kconfig_in_path.?, .{});
     defer kconfig_in_fd.close(io);
     var kconfig_in_buf: [4096]u8 = undefined;
     var kconfig_in_w = kconfig_in_fd.writer(io, &kconfig_in_buf);
     const kconfig_in = &kconfig_in_w.interface;
 
-    const kconfig_zon_fd = try cwd.createFile(io, kconfig_zon_path, .{});
+    const kconfig_zon_fd = try cwd.createFile(io, kconfig_zon_path.?, .{});
     defer kconfig_zon_fd.close(io);
     var kconfig_zon_buf: [4096]u8 = undefined;
     var kconfig_zon_w = kconfig_zon_fd.writer(io, &kconfig_zon_buf);
@@ -234,7 +341,7 @@ pub fn main(init: std.process.Init) !void {
         .gpa = arena,
     };
 
-    const basedir = try cwd.openDir(io, input_base, .{});
+    const basedir = try cwd.openDir(io, input_base.?, .{});
     defer basedir.close(io);
 
     var kbuild_scanner = KbuildScanner.init(arena, io, basedir);
@@ -246,21 +353,39 @@ pub fn main(init: std.process.Init) !void {
         try config.feedstr(inf);
     }
 
-    for (inpaths) |inp| {
+    for (inpaths.items) |inp| {
         const indir = try cwd.openDir(io, inp, .{ .iterate = true });
         defer indir.close(io);
-        const input_dir_stripped = if (std.mem.startsWith(u8, inp, input_base))
-            inp[@min(input_base.len + std.fs.path.sep_str.len, inp.len)..]
+        const input_dir_stripped = if (std.mem.startsWith(u8, inp, input_base.?))
+            inp[@min(input_base.?.len + std.fs.path.sep_str.len, inp.len)..]
         else
             inp;
 
         var dir_vars = std.StringHashMap([]const u8).init(arena);
 
         // Parse Kbuild.src if present in this directory
+        kbuild_scanner.current_guard = null;
+        kbuild_scanner.current_file = null;
         if (indir.readFileAlloc(io, "Kbuild.src", arena, .unlimited)) |kbuild_content| {
             var klines = std.mem.splitAny(u8, kbuild_content, "\r\n");
-            while (klines.next()) |kline| {
-                try kbuild_scanner.parseKbuildLine(kline, input_dir_stripped, &dir_vars);
+            var logical_line = std.ArrayList(u8).empty;
+            while (klines.next()) |raw_line| {
+                const trimmed = std.mem.trim(u8, raw_line, &std.ascii.whitespace);
+                if (std.mem.endsWith(u8, trimmed, "\\")) {
+                    logical_line.appendSlice(arena, trimmed[0 .. trimmed.len - 1]) catch @panic("OOM");
+                    logical_line.append(arena, ' ') catch @panic("OOM");
+                } else {
+                    if (logical_line.items.len > 0) {
+                        logical_line.appendSlice(arena, trimmed) catch @panic("OOM");
+                        try kbuild_scanner.parseKbuildLine(logical_line.items, input_dir_stripped, &dir_vars);
+                        logical_line.clearRetainingCapacity();
+                    } else {
+                        try kbuild_scanner.parseKbuildLine(trimmed, input_dir_stripped, &dir_vars);
+                    }
+                }
+            }
+            if (logical_line.items.len > 0) {
+                try kbuild_scanner.parseKbuildLine(logical_line.items, input_dir_stripped, &dir_vars);
             }
         } else |_| {}
 
@@ -286,15 +411,29 @@ pub fn main(init: std.process.Init) !void {
         var dir_iter = indir.iterate();
         while (try dir_iter.next(io)) |entry| {
             if (!std.mem.endsWith(u8, entry.name, ".c")) continue;
+            kbuild_scanner.current_guard = null;
+            kbuild_scanner.current_file = entry.name[0 .. entry.name.len - 2];
             var first_config_line_in_file: bool = true;
 
             const inf = try indir.readFileAlloc(io, entry.name, gpa, .unlimited);
             defer gpa.free(inf);
             var iter = std.mem.splitAny(u8, inf, "\n\r");
+            var kbuild_logical_line = std.ArrayList(u8).empty;
             while (iter.next()) |line| {
                 if (std.mem.startsWith(u8, line, "//kbuild:")) {
-                    const kline = line["//kbuild:".len..];
-                    try kbuild_scanner.parseKbuildLine(kline, input_dir_stripped, &dir_vars);
+                    const kline = std.mem.trim(u8, line["//kbuild:".len..], &std.ascii.whitespace);
+                    if (std.mem.endsWith(u8, kline, "\\")) {
+                        kbuild_logical_line.appendSlice(arena, kline[0 .. kline.len - 1]) catch @panic("OOM");
+                        kbuild_logical_line.append(arena, ' ') catch @panic("OOM");
+                    } else {
+                        if (kbuild_logical_line.items.len > 0) {
+                            kbuild_logical_line.appendSlice(arena, kline) catch @panic("OOM");
+                            try kbuild_scanner.parseKbuildLine(kbuild_logical_line.items, input_dir_stripped, &dir_vars);
+                            kbuild_logical_line.clearRetainingCapacity();
+                        } else {
+                            try kbuild_scanner.parseKbuildLine(kline, input_dir_stripped, &dir_vars);
+                        }
+                    }
                 }
                 if (std.mem.startsWith(u8, line, "//applet:")) {
                     try applets_h.print("/* {s}/{s} */\n", .{ input_dir_stripped, entry.name });
@@ -321,6 +460,9 @@ pub fn main(init: std.process.Init) !void {
                     try kconfig_in.print("{s}\n", .{config_line});
                     try config.feedstr(config_line);
                 }
+            }
+            if (kbuild_logical_line.items.len > 0) {
+                try kbuild_scanner.parseKbuildLine(kbuild_logical_line.items, input_dir_stripped, &dir_vars);
             }
         }
 

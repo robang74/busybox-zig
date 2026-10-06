@@ -11,7 +11,7 @@
 const std = @import("std");
 
 const usage =
-    \\usage: make_autoconf_h <output_filepath> <config_filepath>
+    \\usage: make_autoconf_h --output=<output_filepath> --config=<config_filepath>
     \\
 ;
 
@@ -21,18 +21,34 @@ pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(arena);
     const cwd = std.Io.Dir.cwd();
 
-    if (args.len != 3) {
+    var output_path: ?[]const u8 = null;
+    var config_path: ?[]const u8 = null;
+
+    for (args[1..]) |arg| {
+        if (std.mem.startsWith(u8, arg, "--output=")) {
+            output_path = arg["--output=".len..];
+        } else if (std.mem.startsWith(u8, arg, "--config=")) {
+            config_path = arg["--config=".len..];
+        } else if (std.mem.eql(u8, arg, "-h") or std.mem.eql(u8, arg, "--help")) {
+            try std.Io.File.stdout().writeStreamingAll(io, usage);
+            return;
+        } else {
+            std.log.err("unrecognized argument: {s}", .{arg});
+            try std.Io.File.stdout().writeStreamingAll(io, usage);
+            std.process.exit(1);
+        }
+    }
+
+    if (output_path == null or config_path == null) {
         try std.Io.File.stdout().writeStreamingAll(io, usage);
-        std.log.err("expected 2 arguments, got {d}", .{args.len - 1});
+        if (output_path == null) std.log.err("missing required option: --output=<path>", .{});
+        if (config_path == null) std.log.err("missing required option: --config=<path>", .{});
         std.process.exit(1);
     }
 
-    const output_path = args[1];
-    const config_path = args[2];
+    const config_bytes = try cwd.readFileAlloc(io, config_path.?, arena, .unlimited);
 
-    const config_bytes = try cwd.readFileAlloc(io, config_path, arena, .unlimited);
-
-    const output_fd = try cwd.createFile(io, output_path, .{});
+    const output_fd = try cwd.createFile(io, output_path.?, .{});
     defer output_fd.close(io);
     var output_buf: [4096]u8 = undefined;
     var output_w = output_fd.writer(io, &output_buf);
