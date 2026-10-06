@@ -114,10 +114,10 @@ Because `KConfig` defaults all fields to empty slices, `src/KConfig.zon` can be 
 
 ## Testing and Formatting
 
-Run unit tests for the Kconfig topological sorter and dependency checker:
+Run the unit test suite across all Zig sources (`KConfig.zig`, `template_file_contents.zig`, `make_autoconf_h.zig`, `gen_build_files.zig`, and `make_usage_compressed.zig`):
 
 ```bash
-zig test src/KConfig.zig
+zig build test
 ```
 
 Format the repository:

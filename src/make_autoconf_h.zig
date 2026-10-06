@@ -73,144 +73,163 @@ pub fn main(init: std.process.Init) !void {
         const type_str = tokens.next() orelse continue;
         const val_str = std.mem.trim(u8, tokens.rest(), &std.ascii.whitespace);
 
-        if (std.mem.eql(u8, type_str, "BOOL")) {
-            const is_enabled = std.mem.eql(u8, val_str, "y") or std.mem.eql(u8, val_str, "true");
-            if (is_enabled) {
-                try output.print(
-                    \\#define CONFIG_{s} 1
-                    \\#define ENABLE_{s} 1
-                    \\#ifdef MAKE_SUID
-                    \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
-                    \\#else
-                    \\# define IF_{s}(...) __VA_ARGS__
-                    \\#endif
-                    \\#define IF_NOT_{s}(...)
-                    \\
-                , .{
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                });
-            } else {
-                try output.print(
-                    \\#undef CONFIG_{s}
-                    \\#define ENABLE_{s} 0
-                    \\#define IF_{s}(...)
-                    \\#define IF_NOT_{s}(...) __VA_ARGS__
-                    \\
-                , .{
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                });
-            }
-        } else if (std.mem.eql(u8, type_str, "STRING")) {
-            var s = val_str;
-            if (s.len >= 2 and s[0] == '"' and s[s.len - 1] == '"') {
-                s = s[1 .. s.len - 1];
-            }
-            try output.print(
-                \\#define CONFIG_{s} "{s}"
-                \\#define ENABLE_{s} 1
-                \\#ifdef MAKE_SUID
-                \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
-                \\#else
-                \\# define IF_{s}(...) __VA_ARGS__
-                \\#endif
-                \\#define IF_NOT_{s}(...)
-                \\
-            , .{
-                field_name,
-                s,
-                field_name,
-                field_name,
-                field_name,
-                field_name,
-                field_name,
-            });
-        } else if (std.mem.eql(u8, type_str, "INT")) {
-            const int_val = std.fmt.parseInt(i64, val_str, 10) catch 0;
-            try output.print(
-                \\#define CONFIG_{s} {d}
-                \\#define ENABLE_{s} 1
-                \\#ifdef MAKE_SUID
-                \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
-                \\#else
-                \\# define IF_{s}(...) __VA_ARGS__
-                \\#endif
-                \\#define IF_NOT_{s}(...)
-                \\
-            , .{
-                field_name,
-                int_val,
-                field_name,
-                field_name,
-                field_name,
-                field_name,
-                field_name,
-            });
-        } else if (std.mem.eql(u8, type_str, "HEX")) {
-            const hex_val = val_str;
-            try output.print(
-                \\#define CONFIG_{s} 0x{s}
-                \\#define ENABLE_{s} 1
-                \\#ifdef MAKE_SUID
-                \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
-                \\#else
-                \\# define IF_{s}(...) __VA_ARGS__
-                \\#endif
-                \\#define IF_NOT_{s}(...)
-                \\
-            , .{
-                field_name,
-                hex_val,
-                field_name,
-                field_name,
-                field_name,
-                field_name,
-                field_name,
-            });
-        } else if (std.mem.eql(u8, type_str, "TRISTATE")) {
-            if (std.mem.eql(u8, val_str, "yes")) {
-                try output.print(
-                    \\#define CONFIG_{s} 1
-                    \\#define ENABLE_{s} 1
-                    \\#ifdef MAKE_SUID
-                    \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
-                    \\#else
-                    \\# define IF_{s}(...) __VA_ARGS__
-                    \\#endif
-                    \\#define IF_NOT_{s}(...)
-                    \\
-                , .{
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                });
-            } else {
-                try output.print(
-                    \\#undef CONFIG_{s}
-                    \\#define ENABLE_{s} 0
-                    \\#define IF_{s}(...)
-                    \\#define IF_NOT_{s}(...) __VA_ARGS__
-                    \\
-                , .{
-                    field_name,
-                    field_name,
-                    field_name,
-                    field_name,
-                });
-            }
-        }
+        try formatOption(output, field_name, type_str, val_str);
     }
 
     try output.print("#endif /* AUTOCONF_INNER_H */\n", .{});
     try output.flush();
+}
+
+pub fn formatOption(output: *std.Io.Writer, field_name: []const u8, type_str: []const u8, val_str: []const u8) !void {
+    if (std.mem.eql(u8, type_str, "BOOL")) {
+        const is_enabled = std.mem.eql(u8, val_str, "y") or std.mem.eql(u8, val_str, "true");
+        if (is_enabled) {
+            try output.print(
+                \\#define CONFIG_{s} 1
+                \\#define ENABLE_{s} 1
+                \\#ifdef MAKE_SUID
+                \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+                \\#else
+                \\# define IF_{s}(...) __VA_ARGS__
+                \\#endif
+                \\#define IF_NOT_{s}(...)
+                \\
+            , .{
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+            });
+        } else {
+            try output.print(
+                \\#undef CONFIG_{s}
+                \\#define ENABLE_{s} 0
+                \\#define IF_{s}(...)
+                \\#define IF_NOT_{s}(...) __VA_ARGS__
+                \\
+            , .{
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+            });
+        }
+    } else if (std.mem.eql(u8, type_str, "STRING")) {
+        var s = val_str;
+        if (s.len >= 2 and s[0] == '"' and s[s.len - 1] == '"') {
+            s = s[1 .. s.len - 1];
+        }
+        try output.print(
+            \\#define CONFIG_{s} "{s}"
+            \\#define ENABLE_{s} 1
+            \\#ifdef MAKE_SUID
+            \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+            \\#else
+            \\# define IF_{s}(...) __VA_ARGS__
+            \\#endif
+            \\#define IF_NOT_{s}(...)
+            \\
+        , .{
+            field_name,
+            s,
+            field_name,
+            field_name,
+            field_name,
+            field_name,
+            field_name,
+        });
+    } else if (std.mem.eql(u8, type_str, "INT")) {
+        const int_val = std.fmt.parseInt(i64, val_str, 10) catch 0;
+        try output.print(
+            \\#define CONFIG_{s} {d}
+            \\#define ENABLE_{s} 1
+            \\#ifdef MAKE_SUID
+            \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+            \\#else
+            \\# define IF_{s}(...) __VA_ARGS__
+            \\#endif
+            \\#define IF_NOT_{s}(...)
+            \\
+        , .{
+            field_name,
+            int_val,
+            field_name,
+            field_name,
+            field_name,
+            field_name,
+            field_name,
+        });
+    } else if (std.mem.eql(u8, type_str, "HEX")) {
+        const hex_val = val_str;
+        try output.print(
+            \\#define CONFIG_{s} 0x{s}
+            \\#define ENABLE_{s} 1
+            \\#ifdef MAKE_SUID
+            \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+            \\#else
+            \\# define IF_{s}(...) __VA_ARGS__
+            \\#endif
+            \\#define IF_NOT_{s}(...)
+            \\
+        , .{
+            field_name,
+            hex_val,
+            field_name,
+            field_name,
+            field_name,
+            field_name,
+            field_name,
+        });
+    } else if (std.mem.eql(u8, type_str, "TRISTATE")) {
+        if (std.mem.eql(u8, val_str, "yes")) {
+            try output.print(
+                \\#define CONFIG_{s} 1
+                \\#define ENABLE_{s} 1
+                \\#ifdef MAKE_SUID
+                \\# define IF_{s}(...) __VA_ARGS__ "CONFIG_{s}"
+                \\#else
+                \\# define IF_{s}(...) __VA_ARGS__
+                \\#endif
+                \\#define IF_NOT_{s}(...)
+                \\
+            , .{
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+            });
+        } else {
+            try output.print(
+                \\#undef CONFIG_{s}
+                \\#define ENABLE_{s} 0
+                \\#define IF_{s}(...)
+                \\#define IF_NOT_{s}(...) __VA_ARGS__
+                \\
+            , .{
+                field_name,
+                field_name,
+                field_name,
+                field_name,
+            });
+        }
+    }
+}
+
+test "formatOption BOOL enabled and disabled" {
+    var alloc: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer alloc.deinit();
+    const writer = &alloc.writer;
+
+    try formatOption(writer, "FEATURE_ECHO", "BOOL", "y");
+    try std.testing.expect(std.mem.indexOf(u8, alloc.written(), "#define CONFIG_FEATURE_ECHO 1") != null);
+    try std.testing.expect(std.mem.indexOf(u8, alloc.written(), "#define ENABLE_FEATURE_ECHO 1") != null);
+
+    alloc.clearRetainingCapacity();
+    try formatOption(writer, "FEATURE_ECHO", "BOOL", "n");
+    try std.testing.expect(std.mem.indexOf(u8, alloc.written(), "#undef CONFIG_FEATURE_ECHO") != null);
+    try std.testing.expect(std.mem.indexOf(u8, alloc.written(), "#define ENABLE_FEATURE_ECHO 0") != null);
 }

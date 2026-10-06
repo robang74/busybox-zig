@@ -316,6 +316,54 @@ pub fn build(b: *Build) void {
         "src",
     }) });
     b.step("fmt", "Format source files").dependOn(&fmt.step);
+
+    const test_step = b.step("test", "Run unit tests in all Zig sources");
+
+    const kconfig_tests = b.addTest(.{
+        .name = "test-kconfig",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/KConfig.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(kconfig_tests).step);
+
+    const template_tests = b.addTest(.{
+        .name = "test-template_file_contents",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/template_file_contents.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(template_tests).step);
+
+    const autoconf_tests = b.addTest(.{
+        .name = "test-make_autoconf_h",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/make_autoconf_h.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(autoconf_tests).step);
+
+    const gen_build_files_tests = b.addTest(.{
+        .name = "test-gen_build_files",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/gen_build_files.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(gen_build_files_tests).step);
+
+    const make_usage_compressed_tests = b.addTest(.{
+        .name = "test-make_usage_compressed",
+        .root_module = make_usage_compressed_mod,
+    });
+    test_step.dependOn(&b.addRunArtifact(make_usage_compressed_tests).step);
 }
 
 const flags: []const []const u8 = &.{

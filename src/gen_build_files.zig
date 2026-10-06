@@ -523,3 +523,28 @@ pub fn main(init: std.process.Init) !void {
     try kconfig_in.flush();
     try kconfig_zon.flush();
 }
+
+test "KbuildScanner file condition and CFile list generation" {
+    var arena_impl = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_impl.deinit();
+    const arena = arena_impl.allocator();
+
+    var scanner = KbuildScanner{
+        .arena = arena,
+        .io = undefined,
+        .basedir = undefined,
+        .cfile_map = std.StringHashMap(std.ArrayList([]const u8)).init(arena),
+        .current_guard = null,
+        .current_file = null,
+    };
+
+    try scanner.addFileCondition("shell/ash.c", "CONFIG_ASH", null);
+    try scanner.addFileCondition("coreutils/echo.c", "ECHO", null);
+
+    const cfiles = try scanner.toCFileList();
+    try std.testing.expectEqual(@as(usize, 2), cfiles.len);
+    try std.testing.expectEqualStrings("coreutils/echo.c", cfiles[0].name);
+    try std.testing.expectEqualStrings("ECHO", cfiles[0].conditions[0]);
+    try std.testing.expectEqualStrings("shell/ash.c", cfiles[1].name);
+    try std.testing.expectEqualStrings("ASH", cfiles[1].conditions[0]);
+}

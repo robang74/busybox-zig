@@ -155,3 +155,17 @@ export fn xmalloc(size: usize) callconv(.c) ?*anyopaque {
 export fn xzalloc(size: usize) callconv(.c) ?*anyopaque {
     return std.c.calloc(1, size) orelse std.process.exit(1);
 }
+
+test "Entry alphabetical sorting" {
+    var entries = [_]Entry{
+        .{ .name = "zeta", .usage_text = "usage zeta" },
+        .{ .name = "alpha", .usage_text = "usage alpha" },
+    };
+    std.mem.sort(Entry, &entries, {}, struct {
+        fn lessThan(_: void, a: Entry, b: Entry) bool {
+            return std.mem.order(u8, a.name, b.name) == .lt;
+        }
+    }.lessThan);
+    try std.testing.expectEqualStrings("alpha", entries[0].name);
+    try std.testing.expectEqualStrings("zeta", entries[1].name);
+}
