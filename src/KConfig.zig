@@ -102,25 +102,46 @@ pub const CFile = struct {
 
     /// Returns true if this source file is enabled according to the given configuration map.
     /// If `conditions` is empty or includes `"y"`, it is unconditionally enabled.
-    /// Otherwise, enabled if ANY specified condition symbol evaluates to truthy/non-empty in `ch`.
+    /// Any negated condition (starting with `!`) acts as an exclusion filter: if active, the file is disabled.
+    /// Positive conditions act as an OR filter: at least one must be active for the file to be enabled.
     pub fn isEnabled(self: CFile, ch: Map) bool {
         if (self.conditions.len == 0) return true;
+
+        var has_positives = false;
+        var any_positive_satisfied = false;
+
         for (self.conditions) |cond| {
             if (std.mem.eql(u8, cond, "y")) return true;
-            const opt_name = if (std.mem.startsWith(u8, cond, "CONFIG_"))
-                cond["CONFIG_".len..]
+
+            const is_negated = std.mem.startsWith(u8, cond, "!");
+            const raw_name = if (is_negated) cond[1..] else cond;
+            const opt_name = if (std.mem.startsWith(u8, raw_name, "CONFIG_"))
+                raw_name["CONFIG_".len..]
             else
-                cond;
+                raw_name;
+
+            var is_active = false;
             if (ch.get(opt_name)) |val| {
-                switch (val) {
-                    .BOOL => |b| if (b) return true,
-                    .INT => |i| if (i != 0) return true,
-                    .STRING => |s| if (s.len > 0) return true,
-                    else => {},
-                }
+                is_active = switch (val) {
+                    .BOOL => |b| b,
+                    .INT => |i| i != 0,
+                    .STRING => |s| s.len > 0,
+                    .HEX => |h| h.len > 0,
+                    .TRISTATE => |t| t == .yes,
+                    .UNKNOWN => false,
+                };
+            }
+
+            if (is_negated) {
+                if (is_active) return false;
+            } else {
+                has_positives = true;
+                if (is_active) any_positive_satisfied = true;
             }
         }
-        return false;
+
+        if (!has_positives) return true;
+        return any_positive_satisfied;
     }
 };
 
@@ -834,7 +855,8 @@ pub fn addMap(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) Ma
                     std.mem.eql(u8, option.name, "FEATURE_SHARED_BUSYBOX") or
                     std.mem.eql(u8, option.name, "FEATURE_LIBBUSYBOX_STATIC") or
                     std.mem.eql(u8, option.name, "FEATURE_SH_EMBEDDED_SCRIPTS") or
-                    std.mem.eql(u8, option.name, "SELINUX"))
+                    std.mem.eql(u8, option.name, "SELINUX") or
+                    std.mem.eql(u8, option.name, "TC"))
                 {
                     baseline_default = false;
                 }

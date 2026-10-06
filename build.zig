@@ -7,7 +7,7 @@
 //!   compile-time branch quota exhaustion (`@setEvalBranchQuota`).
 //! - Source file resolution powered by `bb_config.cfiles`, automatically tracking C/assembly
 //!   sources based on active KConfig conditions.
-//! - Default-empty initialization support: `src/BBConfig.zon` can be initialized to `.{}` and
+//! - Default-empty initialization support: `src/KConfig.zon` can be initialized to `.{}` and
 //!   regenerated using `zig build update-src`.
 
 const std = @import("std");
@@ -77,6 +77,12 @@ pub fn build(b: *Build) void {
         "pwd_.h",
         "grp_.h",
         "shadow_.h",
+        "rtc_.h",
+        "volume_id.h",
+        "bb_e2fs_defs.h",
+        "liblzo_interface.h",
+        "fix_u32.h",
+        "ar_.h",
     }) |hf| {
         const inc_p = b.fmt("include/{s}", .{hf});
         _ = h_wf.addCopyFile(busybox_dep.path(inc_p), inc_p);
@@ -224,10 +230,19 @@ pub fn build(b: *Build) void {
     }
 
     if (libbb_files.items.len > 0) {
+        var libbb_flags: std.ArrayList([]const u8) = .empty;
+        libbb_flags.appendSlice(b.allocator, flags) catch @panic("OOM");
+        const ifplugd_val: u1 = if (ch.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
+        const mdev_val: u1 = if (ch.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
+        const uevent_val: u1 = if (ch.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
+        libbb_flags.append(b.allocator, b.fmt("-DENABLE_IFPLUGD={d}", .{ifplugd_val})) catch @panic("OOM");
+        libbb_flags.append(b.allocator, b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{mdev_val})) catch @panic("OOM");
+        libbb_flags.append(b.allocator, b.fmt("-DENABLE_UEVENT={d}", .{uevent_val})) catch @panic("OOM");
+
         libbbmod.addCSourceFiles(.{
             .root = busybox_dep.path("libbb"),
             .files = libbb_files.items,
-            .flags = flags,
+            .flags = libbb_flags.items,
         });
     }
 
@@ -248,6 +263,8 @@ pub fn build(b: *Build) void {
 }
 
 const flags: []const []const u8 = &.{
+    "-include",
+    "include/autoconf.h",
     "-D_GNU_SOURCE",
     "-DNDEBUG",
     "-D_LARGEFILE_SOURCE",

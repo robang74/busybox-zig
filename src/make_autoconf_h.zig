@@ -77,7 +77,6 @@ pub fn main(init: std.process.Init) !void {
                     field_name,
                     field_name,
                     field_name,
-                    field_name,
                 });
             } else {
                 try output.print(
@@ -87,7 +86,6 @@ pub fn main(init: std.process.Init) !void {
                     \\#define IF_NOT_{s}(...) __VA_ARGS__
                     \\
                 , .{
-                    field_name,
                     field_name,
                     field_name,
                     field_name,
@@ -117,7 +115,6 @@ pub fn main(init: std.process.Init) !void {
                 field_name,
                 field_name,
                 field_name,
-                field_name,
             });
         } else if (std.mem.eql(u8, type_str, "INT")) {
             const int_val = std.fmt.parseInt(i64, val_str, 10) catch 0;
@@ -134,7 +131,6 @@ pub fn main(init: std.process.Init) !void {
             , .{
                 field_name,
                 int_val,
-                field_name,
                 field_name,
                 field_name,
                 field_name,
@@ -161,7 +157,6 @@ pub fn main(init: std.process.Init) !void {
                 field_name,
                 field_name,
                 field_name,
-                field_name,
             });
         } else if (std.mem.eql(u8, type_str, "TRISTATE")) {
             if (std.mem.eql(u8, val_str, "yes")) {
@@ -182,7 +177,6 @@ pub fn main(init: std.process.Init) !void {
                     field_name,
                     field_name,
                     field_name,
-                    field_name,
                 });
             } else {
                 try output.print(
@@ -192,7 +186,6 @@ pub fn main(init: std.process.Init) !void {
                     \\#define IF_NOT_{s}(...) __VA_ARGS__
                     \\
                 , .{
-                    field_name,
                     field_name,
                     field_name,
                     field_name,
