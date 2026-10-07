@@ -253,7 +253,7 @@
             .default = .{ .INT = 8 },
             .menu = 1,
             .depdendencies = .{.{ .option = "BZIP2" }},
-            .range = .{ .min = 0, .max = 9 },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .int = 9 } },
             .help = "Trade code size versus speed.\nApproximate values with gcc-6.3.0 \"bzip -9\" compressing\nlinux-4.15.tar were:\nvalue         time (sec)  code size (386)\n9 (smallest)       70.11             7687\n8                  67.93             8091\n7                  67.88             8405\n6                  67.78             8624\n5                  67.05             9427\n4-0 (fastest)      64.14            12083\n\n",
         },
         .{
@@ -977,7 +977,7 @@
             .default = .{ .INT = 4000 },
             .menu = 12,
             .depdendencies = .{.{ .option = "BEEP" }},
-            .range = .{ .min = 20, .max = 50000 },
+            .range = .{ .min = .{ .int = 20 }, .max = .{ .int = 50000 } },
             .help = "Frequency for default beep.\n\n",
         },
         .{
@@ -987,7 +987,7 @@
             .default = .{ .INT = 30 },
             .menu = 12,
             .depdendencies = .{.{ .option = "BEEP" }},
-            .range = .{ .min = 0, .max = 2147483647 },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .int = 2147483647 } },
             .help = "Length in ms for default beep.\n",
         },
         .{
@@ -1178,7 +1178,7 @@
             .type = .INT,
             .prompt = "Copy buffer size, in kilobytes",
             .default = .{ .INT = 4 },
-            .range = .{ .min = 1, .max = 1024 },
+            .range = .{ .min = .{ .int = 1 }, .max = .{ .int = 1024 } },
             .help = "Size of buffer used by cp, mv, install, wget etc.\nBuffers which are 4 kb or less will be allocated on stack.\nBigger buffers will be allocated with mmap, with fallback to 4 kb\nstack buffer if mmap fails.\n\n",
         },
         .{
@@ -1457,7 +1457,7 @@
             .prompt = "History size",
             .default = .{ .INT = 200 },
             .depdendencies = .{.{ .option = "FEATURE_EDITING" }},
-            .range = .{ .min = 0, .max = 2000 },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .int = 2000 } },
             .help = "Specify command history size (0 - disable).\n\n",
         },
         .{
@@ -1466,7 +1466,7 @@
             .prompt = "Maximum length of input",
             .default = .{ .INT = 1024 },
             .depdendencies = .{.{ .option = "FEATURE_EDITING" }},
-            .range = .{ .min = 128, .max = 8192 },
+            .range = .{ .min = .{ .int = 128 }, .max = .{ .int = 8192 } },
             .help = "Line editing code uses on-stack buffers for storage.\nYou may want to decrease this parameter if your target machine\nbenefits from smaller stack usage.\n\n",
         },
         .{
@@ -2218,16 +2218,6 @@
             .help = "Prints the name of a filesystem with given label or UUID.\n",
         },
         .{
-            .name = "FIRST_SYSTEM_ID",
-            .type = .INT,
-            .prompt = "First valid system uid or gid for adduser and addgroup",
-            .default = .{ .INT = 100 },
-            .menu = 10,
-            .depdendencies = .{ .{ .option = "ADDUSER" }, .{ .option = "ADDGROUP" } },
-            .range = .{ .min = 0, .max = 0 },
-            .help = "First valid system uid or gid for adduser and addgroup\n\n",
-        },
-        .{
             .name = "FLASHCP",
             .type = .BOOL,
             .prompt = "flashcp (5.3 kb)",
@@ -2485,7 +2475,7 @@
             .default = .{ .INT = 0 },
             .menu = 1,
             .depdendencies = .{.{ .option = "GZIP" }},
-            .range = .{ .min = 0, .max = 2 },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .int = 2 } },
             .help = "Enable big memory options for gzip.\n0: small buffers, small hash-tables\n1: larger buffers, larger hash-tables\n2: larger buffers, largest hash-tables\nLarger models may give slightly better compression\n\n",
         },
         .{
@@ -2733,7 +2723,7 @@
             .default = .{ .INT = 80 },
             .menu = 14,
             .depdendencies = .{.{ .option = "HTTPD" }},
-            .range = .{ .min = 1, .max = 65535 },
+            .range = .{ .min = .{ .int = 1 }, .max = .{ .int = 65535 } },
         },
         .{
             .name = "FEATURE_HTTPD_PROXY",
@@ -3444,13 +3434,23 @@
             .help = "Last valid uid or gid for adduser and addgroup\n\n",
         },
         .{
+            .name = "FIRST_SYSTEM_ID",
+            .type = .INT,
+            .prompt = "First valid system uid or gid for adduser and addgroup",
+            .default = .{ .INT = 100 },
+            .menu = 10,
+            .depdendencies = .{ .{ .option = "ADDUSER" }, .{ .option = "ADDGROUP" } },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .symbol = "LAST_ID" } },
+            .help = "First valid system uid or gid for adduser and addgroup\n\n",
+        },
+        .{
             .name = "LAST_SYSTEM_ID",
             .type = .INT,
             .prompt = "Last valid system uid or gid for adduser and addgroup",
             .default = .{ .INT = 999 },
             .menu = 10,
             .depdendencies = .{ .{ .option = "ADDUSER" }, .{ .option = "ADDGROUP" } },
-            .range = .{ .min = 0, .max = 0 },
+            .range = .{ .min = .{ .symbol = "FIRST_SYSTEM_ID" }, .max = .{ .symbol = "LAST_ID" } },
             .help = "Last valid system uid or gid for adduser and addgroup\n",
         },
         .{
@@ -3694,7 +3694,7 @@
             .default = .{ .INT = 0 },
             .menu = 8,
             .depdendencies = .{.{ .option = "FEATURE_KILL_REMOVED" }},
-            .range = .{ .min = 0, .max = 1024 },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .int = 1024 } },
             .help = "With nonzero setting, init sends TERM, forks, child waits N\nseconds, sends KILL and exits. Setting it too high is unwise\n(child will hang around for too long and could actually kill\nthe wrong process!)\n\n",
         },
         .{
@@ -4197,7 +4197,7 @@
             .type = .INT,
             .prompt = "MD5: Trade bytes for speed (0:fast, 3:slow)",
             .default = .{ .INT = 1 },
-            .range = .{ .min = 0, .max = 3 },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .int = 3 } },
             .help = "Trade binary size versus speed for the md5 algorithm.\nApproximate values running uClibc and hashing\nlinux-2.4.4.tar.bz2 were:\nvalue           user times (sec)  text size (386)\n0 (fastest)     1.1               6144\n1               1.4               5392\n2               3.0               5088\n3 (smallest)    5.1               4912\n\n",
         },
         .{
@@ -5020,7 +5020,7 @@
             .type = .INT,
             .prompt = "Minimum password length",
             .default = .{ .INT = 6 },
-            .range = .{ .min = 5, .max = 32 },
+            .range = .{ .min = .{ .int = 5 }, .max = .{ .int = 32 } },
             .help = "Minimum allowable password length.\n\n",
         },
         .{
@@ -6069,7 +6069,7 @@
             .type = .INT,
             .prompt = "SHA1: Trade bytes for speed (0:fast, 3:slow)",
             .default = .{ .INT = 3 },
-            .range = .{ .min = 0, .max = 3 },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .int = 3 } },
             .help = "Trade binary size versus speed for the sha1 algorithm.\nWith FEATURE_COPYBUF_KB=64:\nthroughput MB/s   size of sha1_process_block64\nvalue           486  x86-64       486   x86-64\n0               440  485          3481  3502\n1               265  265           641   696\n2,3             220  210           342   364\n\n",
         },
         .{
@@ -6108,7 +6108,7 @@
             .type = .INT,
             .prompt = "SHA3: Trade bytes for speed (0:fast, 1:slow)",
             .default = .{ .INT = 1 },
-            .range = .{ .min = 0, .max = 1 },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .int = 1 } },
             .help = "Trade binary size versus speed for the sha3 algorithm.\nSHA3_SMALL=0 compared to SHA3_SMALL=1 (approximate):\n64-bit x86: +270 bytes of code, 45% faster\n32-bit x86: +450 bytes of code, 75% faster\n\n",
         },
         .{
@@ -7550,7 +7550,7 @@
             .default = .{ .INT = 16 },
             .menu = 20,
             .depdendencies = .{.{ .option = "FEATURE_IPC_SYSLOG" }},
-            .range = .{ .min = 4, .max = 2147483647 },
+            .range = .{ .min = .{ .int = 4 }, .max = .{ .int = 2147483647 } },
             .help = "This option sets the size of the circular buffer\nused to record system log messages.\n\n",
         },
         .{
@@ -7614,7 +7614,7 @@
             .default = .{ .INT = 256 },
             .menu = 20,
             .depdendencies = .{.{ .option = "SYSLOGD" }},
-            .range = .{ .min = 256, .max = 20000 },
+            .range = .{ .min = .{ .int = 256 }, .max = .{ .int = 20000 } },
             .help = "This option sets the size of the syslog read buffer.\nActual memory usage increases around five times the\nchange done here.\n\n",
         },
         .{
@@ -7913,7 +7913,7 @@
             .default = .{ .INT = 23 },
             .menu = 14,
             .depdendencies = .{.{ .option = "FEATURE_TELNETD_STANDALONE" }},
-            .range = .{ .min = 1, .max = 65535 },
+            .range = .{ .min = .{ .int = 1 }, .max = .{ .int = 65535 } },
         },
         .{
             .name = "TEST",
@@ -8524,7 +8524,7 @@
             .prompt = "DHCP options slack buffer size",
             .default = .{ .INT = 80 },
             .depdendencies = .{ .{ .option = "UDHCPD" }, .{ .option = "UDHCPC" } },
-            .range = .{ .min = 0, .max = 924 },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .int = 924 } },
             .help = "Some buggy DHCP servers send DHCP offer packets with option\nfield larger than we expect (which might also be considered a\nbuffer overflow attempt). These packets are normally discarded.\nIf circumstances beyond your control force you to support such\nservers, this may help. The upper limit (924) makes udhcpc accept\neven 1500 byte packets (maximum-sized ethernet packets).\n\nThis option does not make udhcp[cd] emit non-standard\nsized packets.\n\nKnown buggy DHCP servers:\n3Com OfficeConnect Remote 812 ADSL Router:\nseems to confuse maximum allowed UDP packet size with\nmaximum size of entire IP packet, and sends packets\nwhich are 28 bytes too large.\nSeednet (ISP) VDSL: sends packets 2 bytes too large.\n\n",
         },
         .{
@@ -8538,7 +8538,7 @@
                 .{ .option = "UDHCPC6" },
                 .{ .option = "DHCPRELAY" },
             },
-            .range = .{ .min = 0, .max = 9 },
+            .range = .{ .min = .{ .int = 0 }, .max = .{ .int = 9 } },
             .help = "Verbosity can be increased with multiple -v options.\nThis option controls how high it can be cranked up.\n\nBigger values result in bigger code. Levels above 1\nare very verbose and useful for debugging only.\n\n",
         },
         .{
@@ -9042,7 +9042,7 @@
             .default = .{ .INT = 4096 },
             .menu = 6,
             .depdendencies = .{.{ .option = "VI" }},
-            .range = .{ .min = 256, .max = 16384 },
+            .range = .{ .min = .{ .int = 256 }, .max = .{ .int = 16384 } },
             .help = "Contrary to what you may think, this is not eating much.\nMake it smaller than 4k only if you are very limited on memory.\n\n",
         },
         .{
@@ -9114,7 +9114,7 @@
             .default = .{ .INT = 256 },
             .menu = 6,
             .depdendencies = .{.{ .option = "FEATURE_VI_UNDO_QUEUE" }},
-            .range = .{ .min = 32, .max = 65536 },
+            .range = .{ .min = .{ .int = 32 }, .max = .{ .int = 65536 } },
             .help = "This option sets the number of bytes used at runtime for the queue.\nSmaller values will create more undo objects and reduce the amount\nof typed or backspaced characters that are grouped into one undo\noperation; larger values increase the potential size of each undo\nand will generally malloc() larger objects and less frequently.\nUnless you want more (or less) frequent \"undo points\" while typing,\nyou should probably leave this unchanged.\n\n",
         },
         .{

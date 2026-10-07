@@ -69,10 +69,34 @@ pub const OptValue = union(OptType) {
     INT: i64,
 };
 
+/// A range bound on an integer option (an integer value or reference to another config symbol).
+pub const Bound = union(enum) {
+    int: i64,
+    symbol: []const u8,
+
+    pub fn resolve(self: Bound, map: Result.Map) ?i64 {
+        return switch (self) {
+            .int => |v| v,
+            .symbol => |s| if (map.get(s)) |val| switch (val) {
+                .INT => |v| v,
+                .HEX => |h| std.fmt.parseInt(i64, h, 16) catch null,
+                else => null,
+            } else null,
+        };
+    }
+
+    pub fn symbolOrNull(self: Bound) ?[]const u8 {
+        return switch (self) {
+            .symbol => |s| s,
+            .int => null,
+        };
+    }
+};
+
 /// Range constraint on an integer option (`range <min> <max>`).
 pub const Range = struct {
-    min: i64,
-    max: i64,
+    min: Bound,
+    max: Bound,
 };
 
 /// A prerequisite option dependency (`depends on [!]option`).
@@ -471,14 +495,17 @@ pub const Wip = struct {
             }
 
             // Handle 'range <min> <max>'
-            if (std.mem.startsWith(u8, trimmed_line, "range ")) {
-                const rest = std.mem.trim(u8, trimmed_line["range ".len..], &std.ascii.whitespace);
+            if ((std.mem.startsWith(u8, line_no_comment, "range ") or std.mem.startsWith(u8, line_no_comment, "range\t")) or
+                (std.mem.startsWith(u8, trimmed_line, "range ") or std.mem.startsWith(u8, trimmed_line, "range\t")))
+            {
+                const line_range = line_no_comment;
+                const rest = std.mem.trim(u8, line_range["range".len..], &std.ascii.whitespace);
                 var tokens = std.mem.tokenizeAny(u8, rest, &std.ascii.whitespace);
                 if (tokens.next()) |min_s| {
                     if (tokens.next()) |max_s| {
-                        const min_v = std.fmt.parseInt(i64, min_s, 10) catch 0;
-                        const max_v = std.fmt.parseInt(i64, max_s, 10) catch 0;
-                        self.option.range = .{ .min = min_v, .max = max_v };
+                        const min_b = try self.parseBound(min_s);
+                        const max_b = try self.parseBound(max_s);
+                        self.option.range = .{ .min = min_b, .max = max_b };
                     }
                 }
                 continue :line;
@@ -519,6 +546,26 @@ pub const Wip = struct {
             .comments = self.comments.items,
             .cfiles = self.cfiles.items,
         };
+    }
+
+    fn parseBound(self: *Wip, token: []const u8) !Bound {
+        const trimmed = std.mem.trim(u8, token, &std.ascii.whitespace);
+        const unquoted = if (trimmed.len >= 2 and
+            ((trimmed[0] == '"' and trimmed[trimmed.len - 1] == '"') or
+            (trimmed[0] == '\'' and trimmed[trimmed.len - 1] == '\'')))
+            trimmed[1 .. trimmed.len - 1]
+        else
+            trimmed;
+
+        if (std.fmt.parseInt(i64, unquoted, 0)) |val| {
+            return .{ .int = val };
+        } else |_| {
+            const sym = if (std.mem.startsWith(u8, unquoted, "CONFIG_"))
+                unquoted["CONFIG_".len..]
+            else
+                unquoted;
+            return .{ .symbol = try self.gpa.dupe(u8, sym) };
+        }
     }
 
     fn getId(self: Wip, bytes: []const u8) ![]u8 {
@@ -732,6 +779,27 @@ pub fn topologicalSort(allocator: std.mem.Allocator, options: []Option) ![]Optio
                 }
             }
         }
+
+        if (opt.range) |r| {
+            if (r.min.symbolOrNull()) |sym| {
+                if (name_to_index.get(sym)) |p_idx| {
+                    if (p_idx != i and !seen_prereqs.contains(p_idx)) {
+                        try seen_prereqs.put(p_idx, {});
+                        try dependants[p_idx].append(allocator, i);
+                        in_degree[i] += 1;
+                    }
+                }
+            }
+            if (r.max.symbolOrNull()) |sym| {
+                if (name_to_index.get(sym)) |p_idx| {
+                    if (p_idx != i and !seen_prereqs.contains(p_idx)) {
+                        try seen_prereqs.put(p_idx, {});
+                        try dependants[p_idx].append(allocator, i);
+                        in_degree[i] += 1;
+                    }
+                }
+            }
+        }
     }
 
     var result = try allocator.alloc(Option, n);
@@ -850,9 +918,15 @@ pub const Result = struct {
     }
 };
 
+pub const AddOptionsError = error{
+    OutOfRange,
+    ValueOutOfRange,
+    OutOfMemory,
+};
+
 /// Populates an active configuration map using `std.Build` options with sane defaults
 /// based on the selected target and prerequisite dependency constraints.
-pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) Result {
+pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) AddOptionsError!Result {
     var map = Result.Map.init(b.allocator, &.{}, &.{}) catch @panic("OOM");
     var selected = std.StringHashMap(void).init(b.allocator);
     defer selected.deinit();
@@ -930,6 +1004,28 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                     0
                 else
                     default_int;
+
+                if (option.range) |range| {
+                    if (user_override != null or deps_satisfied) {
+                        const min_val = range.min.resolve(map);
+                        const max_val = range.max.resolve(map);
+
+                        if (min_val) |min| {
+                            if (value < min) {
+                                b.invalid_user_input = true;
+                                std.log.err("Option '{s}' value {d} is less than range minimum {d}", .{ option.name, value, min });
+                                return error.OutOfRange;
+                            }
+                        }
+                        if (max_val) |max| {
+                            if (value > max) {
+                                b.invalid_user_input = true;
+                                std.log.err("Option '{s}' value {d} is greater than range maximum {d}", .{ option.name, value, max });
+                                return error.OutOfRange;
+                            }
+                        }
+                    }
+                }
 
                 map.put(b.allocator, option.name, .{ .INT = value }) catch @panic("OOM");
             },

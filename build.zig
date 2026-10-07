@@ -16,7 +16,7 @@ const KConfig = @import("src/KConfig.zig");
 const config: KConfig = @import("src/KConfig.zon");
 const Translator = @import("translate_c").Translator;
 
-pub fn build(b: *Build) void {
+pub fn build(b: *Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
@@ -29,9 +29,9 @@ pub fn build(b: *Build) void {
     const headers = b.step("headers", "install generated headers");
 
     // Resolve active configuration map with sane defaults based on selected target and options
-    const config_result = config.addOptions(b, target);
+    const config_result = try config.addOptions(b, target);
 
-    const config_text = config_result.toText(b.allocator) catch @panic("OOM");
+    const config_text = try config_result.toText(b.allocator);
     const config_wf = b.addWriteFiles();
     const config_file = config_wf.add("Config", config_text);
 
@@ -59,6 +59,14 @@ pub fn build(b: *Build) void {
     const h_include = h_wf.getDirectory().path(b, "include");
     _ = h_wf.addCopyFile(busybox_dep.path("include/libbb.h"), "include/zig_busybox/libbb.h");
     _ = h_wf.addCopyFile(busybox_dep.path("include/busybox.h"), "include/zig_busybox/busybox.h");
+    const common_bufsiz_h = h_wf.add(
+        "include/common_bufsiz.h",
+        \\enum { COMMON_BUFSIZE = 1024 };
+        \\extern char bb_common_bufsiz1[];
+        \\#define setup_common_bufsiz() ((void)0)
+        \\
+    );
+    headers.dependOn(&b.addInstallHeaderFile(common_bufsiz_h, "common_bufsiz.h").step);
 
     // Scanner / code generator step for applets, configs, and Kbuild definitions
     const gen_build_files_exe = b.addExecutable(.{
@@ -361,6 +369,8 @@ const flags: []const []const u8 = &.{
     "-DENABLE_LONG_OPTS=1",
     "-DBB_VER=\"1.38.0\"",
     "-funsigned-char",
+    "-DFAST_FUNC=",
+    "-fomit-frame-pointer",
 };
 
 const debug_flags: []const []const u8 = &.{
@@ -386,6 +396,7 @@ const debug_flags: []const []const u8 = &.{
     "-Wno-unknown-attributes",
     "-Wno-unterminated-string-initialization",
     "-Wno-unused-but-set-variable",
+    "-Wno-unused-function",
 };
 
 pub const TemplateFileContents = struct {
