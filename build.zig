@@ -45,39 +45,20 @@ pub fn build(b: *Build) void {
         }),
     });
     const make_autoconf_run = b.addRunArtifact(make_autoconf_h);
-    const autoconf_h = make_autoconf_run.addPrefixedOutputFileArg("--output=", "autoconf_inner.h");
-    make_autoconf_run.addPrefixedFileArg("--config=", config_file);
-    headers.dependOn(&b.addInstallHeaderFile(autoconf_h, "autoconf_inner.h").step);
+    const autoconf_h = make_autoconf_run.addPrefixedOutputFileArg(
+        "--output=",
+        "include/autoconf.h",
+    );
 
-    const autoconf_inner_include = autoconf_h.dirname();
+    make_autoconf_run.addPrefixedFileArg("--config=", config_file);
+    headers.dependOn(&b.addInstallHeaderFile(autoconf_h, "autoconf.h").step);
+
+    const autoconf_include = autoconf_h.dirname();
 
     const h_wf = b.addWriteFiles();
     const h_include = h_wf.getDirectory().path(b, "include");
     _ = h_wf.addCopyFile(busybox_dep.path("include/libbb.h"), "include/zig_busybox/libbb.h");
     _ = h_wf.addCopyFile(busybox_dep.path("include/busybox.h"), "include/zig_busybox/busybox.h");
-    inline for (&.{
-        "platform.h",
-        "xatonum.h",
-        "dump.h",
-        "inet_common.h",
-        "xregex.h",
-        "applet_metadata.h",
-        "unicode.h",
-        "bb_archive.h",
-        "pwd_.h",
-        "grp_.h",
-        "shadow_.h",
-        "rtc_.h",
-        "volume_id.h",
-        "bb_e2fs_defs.h",
-        "liblzo_interface.h",
-        "fix_u32.h",
-        "ar_.h",
-    }) |hf| {
-        const inc_p = b.fmt("include/{s}", .{hf});
-        _ = h_wf.addCopyFile(busybox_dep.path(inc_p), inc_p);
-    }
-    _ = h_wf.addCopyDirectory(b.path("include"), "include", .{});
 
     // Scanner / code generator step for applets, configs, and Kbuild definitions
     const gen_build_files_exe = b.addExecutable(.{
@@ -168,8 +149,9 @@ pub fn build(b: *Build) void {
         .file = busybox_dep.path("applets/applet_tables.c"),
     });
 
+    apptables.root_module.addIncludePath(b.path("include"));
     apptables.root_module.addIncludePath(h_include);
-    apptables.root_module.addIncludePath(autoconf_inner_include);
+    apptables.root_module.addIncludePath(autoconf_include);
     const apptables_run = b.addRunArtifact(apptables);
     const applet_tables = apptables_run.addOutputFileArg("include/applet_tables.h");
     const num_applets = apptables_run.addOutputFileArg("include/NUM_APPLETS.h");
@@ -199,7 +181,7 @@ pub fn build(b: *Build) void {
         .func_bodies = true,
     });
     usage_data_translator.addIncludePath(h_include);
-    usage_data_translator.addIncludePath(autoconf_inner_include);
+    usage_data_translator.addIncludePath(autoconf_include);
     usage_data_translator.addIncludePath(busybox_dep.path("include"));
     usage_data_translator.addIncludePath(busybox_dep.path("archival"));
 
@@ -219,7 +201,7 @@ pub fn build(b: *Build) void {
         .flags = &.{"-fno-sanitize=undefined"},
     });
     make_usage_compressed_mod.addIncludePath(h_include);
-    make_usage_compressed_mod.addIncludePath(autoconf_inner_include);
+    make_usage_compressed_mod.addIncludePath(autoconf_include);
     make_usage_compressed_mod.addIncludePath(busybox_dep.path("include"));
     make_usage_compressed_mod.addIncludePath(busybox_dep.path("archival"));
     make_usage_compressed_mod.addIncludePath(busybox_dep.path(""));
@@ -247,10 +229,15 @@ pub fn build(b: *Build) void {
     });
     b.installArtifact(exe);
 
+    busybox.addIncludePath(b.path("include"));
     busybox.addIncludePath(num_applets.dirname());
     busybox.addIncludePath(h_include);
-    busybox.addIncludePath(autoconf_inner_include);
+    busybox.addIncludePath(autoconf_include);
     busybox.addIncludePath(usage_compressed_h.dirname());
+    busybox.addIncludePath(busybox_dep.path(""));
+    busybox.addIncludePath(busybox_dep.path("include"));
+    busybox.addIncludePath(busybox_dep.path("libbb"));
+    busybox.addIncludePath(busybox_dep.path("libbb/yescrypt"));
 
     const libbbmod = b.addModule("libbb", .{
         .target = target,
@@ -258,15 +245,11 @@ pub fn build(b: *Build) void {
         .link_libc = true,
     });
 
-    libbbmod.addIncludePath(autoconf_inner_include);
+    libbbmod.addIncludePath(b.path("include"));
+    libbbmod.addIncludePath(autoconf_include);
     libbbmod.addIncludePath(h_include);
     libbbmod.addIncludePath(num_applets.dirname());
     libbbmod.addIncludePath(usage_compressed_h.dirname());
-
-    busybox.addIncludePath(busybox_dep.path(""));
-    busybox.addIncludePath(busybox_dep.path("include"));
-    busybox.addIncludePath(busybox_dep.path("libbb"));
-    busybox.addIncludePath(busybox_dep.path("libbb/yescrypt"));
     libbbmod.addIncludePath(busybox_dep.path(""));
     libbbmod.addIncludePath(busybox_dep.path("include"));
     libbbmod.addIncludePath(busybox_dep.path("libbb"));
