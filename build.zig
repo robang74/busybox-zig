@@ -219,6 +219,22 @@ pub fn build(b: *Build) void {
         "usage_compressed.h",
     ).step);
 
+    const libbbmod = b.addModule("libbb", .{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+
+    libbbmod.addIncludePath(b.path("include"));
+    libbbmod.addIncludePath(autoconf_include);
+    libbbmod.addIncludePath(h_include);
+    libbbmod.addIncludePath(num_applets.dirname());
+    libbbmod.addIncludePath(usage_compressed_h.dirname());
+    libbbmod.addIncludePath(busybox_dep.path(""));
+    libbbmod.addIncludePath(busybox_dep.path("include"));
+    libbbmod.addIncludePath(busybox_dep.path("libbb"));
+    libbbmod.addIncludePath(busybox_dep.path("libbb/yescrypt"));
+
     const busybox = b.addModule("busybox", .{
         .target = target,
         .optimize = optimize,
@@ -238,22 +254,6 @@ pub fn build(b: *Build) void {
     busybox.addIncludePath(busybox_dep.path("include"));
     busybox.addIncludePath(busybox_dep.path("libbb"));
     busybox.addIncludePath(busybox_dep.path("libbb/yescrypt"));
-
-    const libbbmod = b.addModule("libbb", .{
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-
-    libbbmod.addIncludePath(b.path("include"));
-    libbbmod.addIncludePath(autoconf_include);
-    libbbmod.addIncludePath(h_include);
-    libbbmod.addIncludePath(num_applets.dirname());
-    libbbmod.addIncludePath(usage_compressed_h.dirname());
-    libbbmod.addIncludePath(busybox_dep.path(""));
-    libbbmod.addIncludePath(busybox_dep.path("include"));
-    libbbmod.addIncludePath(busybox_dep.path("libbb"));
-    libbbmod.addIncludePath(busybox_dep.path("libbb/yescrypt"));
 
     var libbb_flags: std.ArrayList([]const u8) = .empty;
     libbb_flags.appendSlice(b.allocator, flags) catch @panic("OOM");
