@@ -370,6 +370,7 @@ const flags: []const []const u8 = &.{
     "-funsigned-char",
     "-DFAST_FUNC=",
     "-fomit-frame-pointer",
+    "-fno-sanitize=undefined",
 };
 
 const debug_flags: []const []const u8 = &.{
