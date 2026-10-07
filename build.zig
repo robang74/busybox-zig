@@ -59,8 +59,7 @@ pub fn build(b: *Build) !void {
     const h_include = h_wf.getDirectory().path(b, "include");
     _ = h_wf.addCopyFile(busybox_dep.path("include/libbb.h"), "include/zig_busybox/libbb.h");
     _ = h_wf.addCopyFile(busybox_dep.path("include/busybox.h"), "include/zig_busybox/busybox.h");
-    const common_bufsiz_h = h_wf.add(
-        "include/common_bufsiz.h",
+    const common_bufsiz_h = h_wf.add("include/common_bufsiz.h",
         \\enum { COMMON_BUFSIZE = 1024 };
         \\extern char bb_common_bufsiz1[];
         \\#define setup_common_bufsiz() ((void)0)

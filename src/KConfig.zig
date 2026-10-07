@@ -552,7 +552,7 @@ pub const Wip = struct {
         const trimmed = std.mem.trim(u8, token, &std.ascii.whitespace);
         const unquoted = if (trimmed.len >= 2 and
             ((trimmed[0] == '"' and trimmed[trimmed.len - 1] == '"') or
-            (trimmed[0] == '\'' and trimmed[trimmed.len - 1] == '\'')))
+                (trimmed[0] == '\'' and trimmed[trimmed.len - 1] == '\'')))
             trimmed[1 .. trimmed.len - 1]
         else
             trimmed;
