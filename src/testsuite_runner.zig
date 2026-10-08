@@ -90,6 +90,7 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     defer bin_dst.close(io);
 
     try std.Io.Dir.copyFile(cwd, options.busybox_path, bin_dst, "busybox", io, .{});
+    try std.Io.Dir.copyFile(cwd, options.busybox_path, bin_dst, "sh", io, .{});
 
     // Also copy busybox to tmp_dir/busybox (satisfies ../../busybox lookups from inside testsuite/.tmpdir.*)
     try std.Io.Dir.copyFile(cwd, options.busybox_path, tmp_dir, "busybox", io, .{});
@@ -110,9 +111,11 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     }
 
     // 4. Resolve absolute paths for child process execution
-    const ts_abs_path = try cwd.realPathFileAlloc(io, try std.fmt.allocPrint(arena, "{s}/testsuite", .{tmp_rel_path}), arena);
-    const bin_abs_path = try cwd.realPathFileAlloc(io, try std.fmt.allocPrint(arena, "{s}/bin", .{tmp_rel_path}), arena);
-    const echo_bin_str = try std.fmt.allocPrint(arena, "{s}/busybox echo", .{bin_abs_path});
+    const tmp_abs_path = try cwd.realPathFileAlloc(io, tmp_rel_path, arena);
+    const ts_abs_path = try std.fmt.allocPrint(arena, "{s}/testsuite", .{tmp_abs_path});
+    const echo_bin_str = try std.fmt.allocPrint(arena, "{s}/bin/busybox echo", .{tmp_abs_path});
+    const bbox_abs_path = echo_bin_str[0..(echo_bin_str.len - " echo".len)];
+    const bin_abs_path = std.fs.path.dirname(bbox_abs_path).?;
 
     // 5. Update environment variables
     try init.environ_map.put("bindir", bin_abs_path);
@@ -129,7 +132,7 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     var argv_list = std.ArrayList([]const u8).empty;
     defer argv_list.deinit(arena);
 
-    try argv_list.append(arena, "../busybox");
+    try argv_list.append(arena, bbox_abs_path);
     try argv_list.append(arena, "sh");
     try argv_list.append(arena, "runtest");
     if (options.verbose) {
@@ -139,9 +142,11 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
         try argv_list.append(arena, applet);
     }
 
-    std.log.info("argv: {f}", .{std.json.fmt(new_path, .{})});
-    std.log.info("argv: {f}", .{std.json.fmt(ts_abs_path, .{})});
-    std.log.info("argv: {f}", .{std.json.fmt(argv_list.items, .{})});
+    if (options.verbose) {
+        std.log.info("PATH: {f}", .{std.json.fmt(new_path, .{})});
+        std.log.info("CWD: {f}", .{std.json.fmt(ts_abs_path, .{})});
+        std.log.info("argv: {f}", .{std.json.fmt(argv_list.items, .{})});
+    }
 
     // 7. Spawn child process
     var child = try std.process.spawn(io, .{
