@@ -159,6 +159,7 @@ pub fn build(b: *Build) !void {
         .file = busybox_dep.path("applets/applet_tables.c"),
     });
 
+    apptables.root_module.addIncludePath(b.path("src/generated/include"));
     apptables.root_module.addIncludePath(b.path("include"));
     apptables.root_module.addIncludePath(h_include);
     apptables.root_module.addIncludePath(autoconf_include);
@@ -190,6 +191,8 @@ pub fn build(b: *Build) !void {
         .pub_static = true,
         .func_bodies = true,
     });
+
+    usage_data_translator.addIncludePath(b.path("src/generated/include"));
     usage_data_translator.addIncludePath(h_include);
     usage_data_translator.addIncludePath(autoconf_include);
     usage_data_translator.addIncludePath(busybox_dep.path("include"));
