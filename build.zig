@@ -238,6 +238,7 @@ pub fn build(b: *Build) !void {
         .link_libc = true,
     });
 
+    libbbmod.addIncludePath(b.path("src/generated/include"));
     libbbmod.addIncludePath(b.path("include"));
     libbbmod.addIncludePath(autoconf_include);
     libbbmod.addIncludePath(h_include);
