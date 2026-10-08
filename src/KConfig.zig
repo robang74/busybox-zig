@@ -66,9 +66,11 @@ pub const OptValue = union(OptType) {
 };
 
 pub const OptKeyValue = struct {
-    key: []const u8,
-    value: OptValue,
+    []const u8,
+    OptValue,
 };
+
+pub const Options = []const OptKeyValue;
 
 /// A range bound on an integer option (an integer value or reference to another config symbol).
 pub const Bound = union(enum) {
@@ -905,24 +907,17 @@ pub const Result = struct {
 
     pub fn toText(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
         // Format active configuration into a line-delimited config file (removing JSON concept)
-        var config_text = std.ArrayList(u8).empty;
+        var config_list = std.ArrayList(OptKeyValue).empty;
+        defer config_list.deinit(allocator);
 
         var it = self.map.iterator();
         while (it.next()) |entry| {
-            // TODO: parse this format in make_autoconf_h
-            try config_text.print(allocator, "{f}\n", .{std.json.fmt(OptKeyValue{
-                .key = entry.key_ptr.*,
-                .value = entry.value_ptr.*,
-            }, .{})});
-            // switch (entry.value_ptr.*) {
-            //     .BOOL => |v| try config_text.print(allocator, "{s} BOOL {s}\n", .{ entry.key_ptr.*, if (v) "y" else "n" }),
-            //     .STRING => |v| try config_text.print(allocator, "{s} STRING \"{s}\"\n", .{ entry.key_ptr.*, v }),
-            //     .INT => |v| try config_text.print(allocator, "{s} INT {d}\n", .{ entry.key_ptr.*, v }),
-            //     .HEX => |v| try config_text.print(allocator, "{s} HEX {s}\n", .{ entry.key_ptr.*, v }),
-            //     .TRISTATE => |v| try config_text.print(allocator, "{s} TRISTATE {s}\n", .{ entry.key_ptr.*, @tagName(v) }),
-            // }
+            try config_list.append(allocator, .{entry.key_ptr.*, entry.value_ptr.*});
         }
-        return config_text.toOwnedSlice(allocator);
+        
+        var config_text = std.Io.Writer.Allocating.init(allocator);
+        try std.zon.stringify.serialize(config_list.items, .{}, &config_text.writer);
+        return config_text.toOwnedSlice();
     }
 };
 
