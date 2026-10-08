@@ -15,6 +15,7 @@ const Build = std.Build;
 const KConfig = @import("src/KConfig.zig");
 const config: KConfig = @import("src/KConfig.zon");
 const Translator = @import("translate_c").Translator;
+const BB_VERSION = "1.38.0";
 
 pub fn build(b: *Build) !void {
     const target = b.standardTargetOptions(.{});
@@ -263,15 +264,16 @@ pub fn build(b: *Build) !void {
     busybox.addIncludePath(busybox_dep.path("libbb/yescrypt"));
 
     var libbb_flags: std.ArrayList([]const u8) = .empty;
-    libbb_flags.appendSlice(b.allocator, flags) catch @panic("OOM");
+    try libbb_flags.appendSlice(b.allocator, flags);
+    try libbb_flags.append(b.allocator, b.fmt("-DBB_VER=\"{s}\"", .{BB_VERSION}));
     if (optimize == .debug)
-        libbb_flags.appendSlice(b.allocator, debug_flags) catch @panic("OOM");
+        libbb_flags.appendSlice(b.allocator, debug_flags);
     const ifplugd_val: u1 = if (config_result.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
     const mdev_val: u1 = if (config_result.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
     const uevent_val: u1 = if (config_result.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
-    libbb_flags.append(b.allocator, b.fmt("-DENABLE_IFPLUGD={d}", .{ifplugd_val})) catch @panic("OOM");
-    libbb_flags.append(b.allocator, b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{mdev_val})) catch @panic("OOM");
-    libbb_flags.append(b.allocator, b.fmt("-DENABLE_UEVENT={d}", .{uevent_val})) catch @panic("OOM");
+    try libbb_flags.append(b.allocator, b.fmt("-DENABLE_IFPLUGD={d}", .{ifplugd_val}));
+    try libbb_flags.append(b.allocator, b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{mdev_val}));
+    try libbb_flags.append(b.allocator, b.fmt("-DENABLE_UEVENT={d}", .{uevent_val}));
 
     for (config.cfiles) |cfile| {
         if (cfile.isEnabled(config_result)) {
@@ -366,11 +368,10 @@ const flags: []const []const u8 = &.{
     "-D_FILE_OFFSET_BITS=64",
     "-D_TIME_BITS=64",
     "-DENABLE_LONG_OPTS=1",
-    "-DBB_VER=\"1.38.0\"",
     "-funsigned-char",
     "-DFAST_FUNC=",
     "-fomit-frame-pointer",
-    "-fno-sanitize=undefined",
+    // "-fno-sanitize=undefined",
 };
 
 const debug_flags: []const []const u8 = &.{
