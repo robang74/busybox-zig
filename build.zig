@@ -266,8 +266,13 @@ pub fn build(b: *Build) !void {
     var libbb_flags: std.ArrayList([]const u8) = .empty;
     try libbb_flags.appendSlice(b.allocator, flags);
     try libbb_flags.append(b.allocator, b.fmt("-DBB_VER=\"{s}\"", .{BB_VERSION}));
+    if (config_result.get("FEATURE_COMPRESS_USAGE")) |cfg| {
+        if (cfg == .BOOL and cfg.BOOL == true) {
+            try libbb_flags.append(b.allocator, "-fno-sanitize=undefined");
+        }
+    }
     if (optimize == .debug)
-        libbb_flags.appendSlice(b.allocator, debug_flags);
+        try libbb_flags.appendSlice(b.allocator, debug_flags);
     const ifplugd_val: u1 = if (config_result.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
     const mdev_val: u1 = if (config_result.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
     const uevent_val: u1 = if (config_result.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
@@ -287,7 +292,7 @@ pub fn build(b: *Build) !void {
             } else {
                 busybox.addCSourceFile(.{
                     .file = wrap_file,
-                    .flags = flags,
+                    .flags = libbb_flags.items,
                 });
             }
         }
@@ -371,7 +376,6 @@ const flags: []const []const u8 = &.{
     "-funsigned-char",
     "-DFAST_FUNC=",
     "-fomit-frame-pointer",
-    // "-fno-sanitize=undefined",
 };
 
 const debug_flags: []const []const u8 = &.{

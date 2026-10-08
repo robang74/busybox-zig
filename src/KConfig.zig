@@ -33,7 +33,7 @@ cfiles: []const CFile = &.{},
 /// A configuration option entry (`config <NAME>`).
 pub const Option = struct {
     name: []const u8 = "",
-    type: OptType = .UNKNOWN,
+    type: OptType,
     prompt: ?[]const u8 = null,
     default: ?OptValue = null,
     menu: ?Index = null,
@@ -41,13 +41,10 @@ pub const Option = struct {
     selects: []const []const u8 = &.{},
     range: ?Range = null,
     help: []const u8 = "",
-
-    pub const init: Option = .{};
 };
 
 /// Type of an option's value.
 pub const OptType = enum {
-    UNKNOWN,
     BOOL,
     TRISTATE,
     STRING,
@@ -57,7 +54,6 @@ pub const OptType = enum {
 
 /// Strongly-typed option value tagged union.
 pub const OptValue = union(OptType) {
-    UNKNOWN: void,
     BOOL: bool,
     TRISTATE: enum {
         yes,
@@ -152,7 +148,6 @@ pub const CFile = struct {
                     .STRING => |s| s.len > 0,
                     .HEX => |h| h.len > 0,
                     .TRISTATE => |t| t == .yes,
-                    .UNKNOWN => false,
                 };
             }
 
@@ -173,7 +168,8 @@ pub const CFile = struct {
 pub const Wip = struct {
     gpa: std.mem.Allocator,
     options: std.ArrayList(Option) = .empty,
-    option: Option = .init,
+    option_has_type: bool = false,
+    option: Option = .{ .type = undefined },
     help: std.ArrayList(u8) = .empty,
     menus: std.ArrayList(Menu) = .empty,
     comments: std.ArrayList(Comment) = .empty,
@@ -375,6 +371,7 @@ pub const Wip = struct {
                 if ((self.state == .config or self.state == .choice) and std.mem.startsWith(u8, trimmed_line, typet[0])) {
                     if (trimmed_line.len == typet[0].len or trimmed_line[typet[0].len] == ' ' or trimmed_line[typet[0].len] == '\t' or trimmed_line[typet[0].len] == '#') {
                         const rest = trimmed_line[typet[0].len..];
+                        self.option_has_type = true;
                         self.option.type = typet[1];
                         const rest_clean = std.mem.trim(u8, if (std.mem.find(u8, rest, "#")) |pos| rest[0..pos] else rest, &std.ascii.whitespace);
                         if (rest_clean.len > 0) {
@@ -407,8 +404,8 @@ pub const Wip = struct {
                     continue :line;
                 }
 
+                if (!self.option_has_type) return error.TypeNotKnown;
                 switch (self.option.type) {
-                    .UNKNOWN => return error.TypeNotKnown,
                     .BOOL => {
                         if (std.mem.eql(u8, rest_no_comment, "y")) {
                             self.option.default = .{ .BOOL = true };
@@ -729,12 +726,13 @@ pub const Wip = struct {
         }
 
         if ((self.state == .config or self.state == .help) and self.option.name.len > 0) {
-            if (self.option.type == .UNKNOWN) {
+            if (!self.option_has_type) {
                 std.log.err("Option '{s}' has unknown type!", .{self.option.name});
                 return error.TypeNotKnown;
             }
             try self.options.append(self.gpa, self.option);
-            self.option = .init;
+            self.option_has_type = false;
+            self.option = .{ .type = undefined };
         }
         self.state = if (self.in_choice) .choice else .init;
     }
@@ -911,7 +909,6 @@ pub const Result = struct {
                 .INT => |v| try config_text.print(allocator, "{s} INT {d}\n", .{ entry.key_ptr.*, v }),
                 .HEX => |v| try config_text.print(allocator, "{s} HEX {s}\n", .{ entry.key_ptr.*, v }),
                 .TRISTATE => |v| try config_text.print(allocator, "{s} TRISTATE {s}\n", .{ entry.key_ptr.*, @tagName(v) }),
-                .UNKNOWN => {},
             }
         }
         return config_text.toOwnedSlice(allocator);
@@ -920,14 +917,13 @@ pub const Result = struct {
 
 pub const AddOptionsError = error{
     OutOfRange,
-    ValueOutOfRange,
     OutOfMemory,
 };
 
 /// Populates an active configuration map using `std.Build` options with sane defaults
 /// based on the selected target and prerequisite dependency constraints.
 pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) AddOptionsError!Result {
-    var map = Result.Map.init(b.allocator, &.{}, &.{}) catch @panic("OOM");
+    var map = try Result.Map.init(b.allocator, &.{}, &.{});
     var selected = std.StringHashMap(void).init(b.allocator);
     defer selected.deinit();
 
@@ -976,10 +972,10 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                 else
                     baseline_default;
 
-                map.put(b.allocator, option.name, .{ .BOOL = value }) catch @panic("OOM");
+                try map.put(b.allocator, option.name, .{ .BOOL = value });
                 if (value) {
                     for (option.selects) |sel| {
-                        selected.put(sel, {}) catch @panic("OOM");
+                        try selected.put(sel, {});
                     }
                 }
             },
@@ -993,7 +989,7 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                 else
                     default_str;
 
-                map.put(b.allocator, option.name, .{ .STRING = value }) catch @panic("OOM");
+                try map.put(b.allocator, option.name, .{ .STRING = value });
             },
             .INT => {
                 const user_override = b.option(i64, option.name, option.help);
@@ -1014,6 +1010,7 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                             if (value < min) {
                                 b.invalid_user_input = true;
                                 std.log.err("Option '{s}' value {d} is less than range minimum {d}", .{ option.name, value, min });
+                                std.log.err("Range: {any}", .{ range });
                                 return error.OutOfRange;
                             }
                         }
@@ -1021,13 +1018,14 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                             if (value > max) {
                                 b.invalid_user_input = true;
                                 std.log.err("Option '{s}' value {d} is greater than range maximum {d}", .{ option.name, value, max });
+                                std.log.err("Range: {any}", .{ range });
                                 return error.OutOfRange;
                             }
                         }
                     }
                 }
 
-                map.put(b.allocator, option.name, .{ .INT = value }) catch @panic("OOM");
+                try map.put(b.allocator, option.name, .{ .INT = value });
             },
             .HEX => {
                 const user_override = b.option([]const u8, option.name, option.help);
@@ -1039,14 +1037,13 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                 else
                     default_hex;
 
-                map.put(b.allocator, option.name, .{ .HEX = value }) catch @panic("OOM");
+                try map.put(b.allocator, option.name, .{ .HEX = value });
             },
             .TRISTATE => {
                 const default_tri = if (option.default) |d| d.TRISTATE else .unset;
                 const value = if (!deps_satisfied) .no else default_tri;
-                map.put(b.allocator, option.name, .{ .TRISTATE = value }) catch @panic("OOM");
+                try map.put(b.allocator, option.name, .{ .TRISTATE = value });
             },
-            .UNKNOWN => continue,
         }
     }
     return .{
