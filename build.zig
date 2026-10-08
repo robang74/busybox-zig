@@ -330,7 +330,7 @@ pub fn build(b: *Build) !void {
     }
 }
 
-fn addUpdateSrc(b: *std.Build, optimize: std.builtin.OptimizeMode, busybox_dep: *std.Build.Dependency) void {
+fn addUpdateSrc(b: *std.Build, optimize: std.lang.OptimizeMode, busybox_dep: *std.Build.Dependency) void {
     const update_src = b.step("update-src", "update generated sources from dependency");
     const update_src_step = b.addUpdateSourceFiles();
     update_src.dependOn(&update_src_step.step);
@@ -483,7 +483,7 @@ pub const TemplateFileContents = struct {
             (@typeInfo(Vinfo.pointer.child) == .array or Vinfo.pointer.size == .slice))
         {
             run_exe.addArg(b.fmt("--bytes={s}={s}", .{ field, value }));
-        } else if (comptime std.mem.containsAtLeast(std.meta.Tag(std.builtin.Type), &.{
+        } else if (comptime std.mem.containsAtLeast(std.meta.Tag(std.lang.Type), &.{
             .int,
             .float,
             .comptime_int,
