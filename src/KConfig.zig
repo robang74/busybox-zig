@@ -905,7 +905,7 @@ pub const Result = struct {
         return self.map.get(key);
     }
 
-    pub fn toText(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
+    pub fn toZon(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
         // Format active configuration into a line-delimited config file (removing JSON concept)
         var config_list = std.ArrayList(OptKeyValue).empty;
         defer config_list.deinit(allocator);

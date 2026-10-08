@@ -23,91 +23,14 @@ pub fn build(b: *Build) !void {
 
     const busybox_dep = b.dependency("busybox", .{});
     const translate_c_dep = b.dependency("translate_c", .{});
-    {
-        const update_src = b.step("update-src", "update generated sources from dependency");
-        const update_src_step = b.addUpdateSourceFiles();
-        update_src.dependOn(&update_src_step.step);
 
-        // Scanner / code generator step for applets, configs, and Kbuild definitions
-        const gen_build_files_exe = b.addExecutable(.{
-            .name = "gen_build_files",
-            .root_module = b.createModule(.{
-                .root_source_file = b.path("src/gen_build_files.zig"),
-                .target = b.graph.host,
-                .optimize = optimize,
-            }),
-        });
-        const gen_build_files = b.addRunArtifact(gen_build_files_exe);
-        gen_build_files.addPrefixedDirectoryArg("--base-dir=", busybox_dep.path(""));
-        inline for (&.{
-            "applets",
-            "archival",
-            "archival/libarchive",
-            "console-tools",
-            "coreutils",
-            "coreutils/libcoreutils",
-            "debianutils",
-            "e2fsprogs",
-            "editors",
-            "findutils",
-            "init",
-            "klibc-utils",
-            "libbb",
-            "libbb/yescrypt",
-            "libpwdgrp",
-            "loginutils",
-            "mailutils",
-            "miscutils",
-            "modutils",
-            "networking",
-            "networking/libiproute",
-            "networking/udhcp",
-            "printutils",
-            "procps",
-            "runit",
-            "selinux",
-            "shell",
-            "sysklogd",
-            "util-linux",
-            "util-linux/volume_id",
-        }) |bbpath| {
-            gen_build_files.addPrefixedDirectoryArg("--input-dir=", busybox_dep.path(bbpath));
-        }
-
-        const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
-        const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
-        const kconfig_in = gen_build_files.addPrefixedOutputFileArg("--output-config-in=", "Config.in");
-        update_src_step.addCopyFileToSource(kconfig_in, "src/generated/Config.in");
-        const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
-        update_src_step.addCopyFileToSource(kconfig_zon, "src/generated/KConfig.zon");
-
-        const applets_h = TemplateFileContents.run(
-            b,
-            busybox_dep.path("include/applets.src.h"),
-            "applets.h",
-            .{
-                .INSERT = applet_h_insert,
-            },
-        );
-        update_src_step.addCopyFileToSource(applets_h, "src/generated/include/applets.h");
-
-        const usage_h = TemplateFileContents.run(
-            b,
-            busybox_dep.path("include/usage.src.h"),
-            "usage.h",
-            .{
-                .INSERT = usage_h_insert,
-            },
-        );
-        update_src_step.addCopyFileToSource(usage_h, "src/generated/include/usage.h");
-    }
+    addUpdateSrc(b, optimize, busybox_dep);
 
     const headers = b.step("headers", "install generated headers");
 
     // Resolve active configuration map with sane defaults based on selected target and options
     const config_result = try config.addOptions(b, target);
-
-    const config_text = try config_result.toText(b.allocator);
+    const config_text = try config_result.toZon(b.allocator);
     const config_wf = b.addWriteFiles();
     const config_file = config_wf.add("Config.zon", config_text);
 
@@ -381,6 +304,9 @@ pub fn build(b: *Build) !void {
     b.installArtifact(testsuite_runner_exe);
 
     const testsuite_run = b.addRunArtifact(testsuite_runner_exe);
+    const testsuite_tmp = b.addWriteFiles();
+    testsuite_tmp.mode = .tmp;
+    testsuite_run.addPrefixedFileArg("--tmpdir=", testsuite_tmp.getDirectory());
     testsuite_run.addPrefixedFileArg("--busybox=", exe.getEmittedBin());
     testsuite_run.addPrefixedDirectoryArg("--testsuite=", busybox_dep.path("testsuite"));
     testsuite_run.addPrefixedFileArg("--autoconf=", autoconf_h);
@@ -402,6 +328,85 @@ pub fn build(b: *Build) !void {
     if (target.result.cpu.arch == b.graph.host.result.cpu.arch and target.result.os.tag == b.graph.host.result.os.tag) {
         test_step.dependOn(&testsuite_run.step);
     }
+}
+
+fn addUpdateSrc(b: *std.Build, optimize: std.builtin.OptimizeMode, busybox_dep: *std.Build.Dependency) void {
+    const update_src = b.step("update-src", "update generated sources from dependency");
+    const update_src_step = b.addUpdateSourceFiles();
+    update_src.dependOn(&update_src_step.step);
+
+    // Scanner / code generator step for applets, configs, and Kbuild definitions
+    const gen_build_files_exe = b.addExecutable(.{
+        .name = "gen_build_files",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/gen_build_files.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+        }),
+    });
+    const gen_build_files = b.addRunArtifact(gen_build_files_exe);
+    gen_build_files.addPrefixedDirectoryArg("--base-dir=", busybox_dep.path(""));
+    inline for (&.{
+        "applets",
+        "archival",
+        "archival/libarchive",
+        "console-tools",
+        "coreutils",
+        "coreutils/libcoreutils",
+        "debianutils",
+        "e2fsprogs",
+        "editors",
+        "findutils",
+        "init",
+        "klibc-utils",
+        "libbb",
+        "libbb/yescrypt",
+        "libpwdgrp",
+        "loginutils",
+        "mailutils",
+        "miscutils",
+        "modutils",
+        "networking",
+        "networking/libiproute",
+        "networking/udhcp",
+        "printutils",
+        "procps",
+        "runit",
+        "selinux",
+        "shell",
+        "sysklogd",
+        "util-linux",
+        "util-linux/volume_id",
+    }) |bbpath| {
+        gen_build_files.addPrefixedDirectoryArg("--input-dir=", busybox_dep.path(bbpath));
+    }
+
+    const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
+    const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
+    const kconfig_in = gen_build_files.addPrefixedOutputFileArg("--output-config-in=", "Config.in");
+    update_src_step.addCopyFileToSource(kconfig_in, "src/generated/Config.in");
+    const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
+    update_src_step.addCopyFileToSource(kconfig_zon, "src/generated/KConfig.zon");
+
+    const applets_h = TemplateFileContents.run(
+        b,
+        busybox_dep.path("include/applets.src.h"),
+        "applets.h",
+        .{
+            .INSERT = applet_h_insert,
+        },
+    );
+    update_src_step.addCopyFileToSource(applets_h, "src/generated/include/applets.h");
+
+    const usage_h = TemplateFileContents.run(
+        b,
+        busybox_dep.path("include/usage.src.h"),
+        "usage.h",
+        .{
+            .INSERT = usage_h_insert,
+        },
+    );
+    update_src_step.addCopyFileToSource(usage_h, "src/generated/include/usage.h");
 }
 
 const flags: []const []const u8 = &.{

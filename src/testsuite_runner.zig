@@ -8,6 +8,8 @@ const usage =
     \\Options:
     \\  --busybox=<path>      Path to the busybox executable to test (required)
     \\  --testsuite=<path>    Path to the upstream testsuite directory (required)
+    \\  --tmpdir=<path>       Path to a temporary directory
+    \\  --keep-tmp            keep the temporary directory on exit 
     \\  --autoconf=<path>     Path to generated autoconf.h for extracting .config
     \\  --config=<path>       Path to existing .config or configuration file
     \\  -v, --verbose         Enable verbose test output
@@ -24,6 +26,8 @@ pub const Options = struct {
     testsuite_path: []const u8,
     autoconf_path: ?[]const u8 = null,
     config_path: ?[]const u8 = null,
+    tmpdir_path: ?[]const u8 = null,
+    keep_tmp: bool = false,
     verbose: bool = false,
     skip_internet: bool = true,
     skip_known_bugs: bool = true,
@@ -60,10 +64,13 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     const cwd = std.Io.Dir.cwd();
 
     // Generate unique temporary directory in .zig-cache/tmp
-    const now = std.Io.Clock.real.now(io).nanoseconds;
-    const tmp_rel_path = try std.fmt.allocPrint(arena, ".zig-cache/tmp/testsuite-{d}", .{now});
+    const tmp_rel_path = options.tmpdir_path orelse blk: {
+        const now = std.Io.Clock.real.now(io).nanoseconds;
+        break :blk try std.fmt.allocPrint(arena, ".zig-cache/tmp/testsuite-{d}", .{now});
+    };
+
     try cwd.createDirPath(io, tmp_rel_path);
-    defer cwd.deleteTree(io, tmp_rel_path) catch {};
+    defer if (!options.keep_tmp) cwd.deleteTree(io, tmp_rel_path) catch {};
 
     var tmp_dir = try cwd.openDir(io, tmp_rel_path, .{ .iterate = true });
     defer tmp_dir.close(io);
@@ -122,7 +129,8 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     var argv_list = std.ArrayList([]const u8).empty;
     defer argv_list.deinit(arena);
 
-    try argv_list.append(arena, "/bin/sh");
+    try argv_list.append(arena, "../busybox");
+    try argv_list.append(arena, "sh");
     try argv_list.append(arena, "runtest");
     if (options.verbose) {
         try argv_list.append(arena, "-v");
@@ -130,6 +138,10 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     for (options.applets) |applet| {
         try argv_list.append(arena, applet);
     }
+
+    std.log.info("argv: {f}", .{std.json.fmt(new_path, .{})});
+    std.log.info("argv: {f}", .{std.json.fmt(ts_abs_path, .{})});
+    std.log.info("argv: {f}", .{std.json.fmt(argv_list.items, .{})});
 
     // 7. Spawn child process
     var child = try std.process.spawn(io, .{
@@ -153,6 +165,8 @@ pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Option
     var testsuite_path: ?[]const u8 = null;
     var autoconf_path: ?[]const u8 = null;
     var config_path: ?[]const u8 = null;
+    var tmpdir_path: ?[]const u8 = null;
+    var keep_tmp = false;
     var verbose = false;
     var skip_internet = true;
     var skip_known_bugs = true;
@@ -164,6 +178,10 @@ pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Option
             busybox_path = arg["--busybox=".len..];
         } else if (std.mem.startsWith(u8, arg, "--testsuite=")) {
             testsuite_path = arg["--testsuite=".len..];
+        } else if (std.mem.startsWith(u8, arg, "--tmpdir=")) {
+            tmpdir_path = arg["--tmpdir=".len..];
+        } else if (std.mem.eql(u8, arg, "--keep-tmp")) {
+            keep_tmp = true;
         } else if (std.mem.startsWith(u8, arg, "--autoconf=")) {
             autoconf_path = arg["--autoconf=".len..];
         } else if (std.mem.startsWith(u8, arg, "--config=")) {
@@ -195,6 +213,8 @@ pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Option
     return .{
         .busybox_path = busybox_path.?,
         .testsuite_path = testsuite_path.?,
+        .tmpdir_path = tmpdir_path,
+        .keep_tmp = keep_tmp,
         .autoconf_path = autoconf_path,
         .config_path = config_path,
         .verbose = verbose,
