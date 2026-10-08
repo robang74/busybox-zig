@@ -109,7 +109,7 @@ pub fn build(b: *Build) !void {
 
     const config_text = try config_result.toText(b.allocator);
     const config_wf = b.addWriteFiles();
-    const config_file = config_wf.add("Config", config_text);
+    const config_file = config_wf.add("Config.zon", config_text);
 
     // Generate autoconf_inner.h iteratively at runtime to avoid heavy comptime loops
     const make_autoconf_h = b.addExecutable(.{
@@ -178,7 +178,7 @@ pub fn build(b: *Build) !void {
 
     headers.dependOn(&b.addInstallHeaderFile(
         config_file,
-        "Config",
+        "Config.zon",
     ).step);
 
     // Translate usage_data.h using translate-c dependency
