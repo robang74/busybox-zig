@@ -9,6 +9,7 @@
 //! - Avoids compile-time branch quota limits and slowdowns by performing all formatting iteratively at runtime.
 
 const std = @import("std");
+const KConfig = @import("KConfig.zig");
 
 const usage =
     \\usage: make_autoconf_h --output=<output_filepath> --config=<config_filepath>
@@ -68,19 +69,16 @@ pub fn main(init: std.process.Init) !void {
         const trimmed = std.mem.trim(u8, line, &std.ascii.whitespace);
         if (trimmed.len == 0 or trimmed[0] == '#') continue;
 
-        var tokens = std.mem.tokenizeAny(u8, trimmed, &std.ascii.whitespace);
-        const field_name = tokens.next() orelse continue;
-        const type_str = tokens.next() orelse continue;
-        const val_str = std.mem.trim(u8, tokens.rest(), &std.ascii.whitespace);
+        const res = try std.json.parseFromSlice(KConfig.OptKeyValue, arena, trimmed, .{});
 
-        try formatOption(output, field_name, type_str, val_str);
+        try formatOption(output, res.value);
     }
 
     try output.print("#endif /* AUTOCONF_INNER_H */\n", .{});
     try output.flush();
 }
 
-pub fn formatOption(output: *std.Io.Writer, field_name: []const u8, type_str: []const u8, val_str: []const u8) !void {
+pub fn formatOption(output: *std.Io.Writer, value: KConfig.OptKeyValue) !void {
     if (std.mem.eql(u8, type_str, "BOOL")) {
         const is_enabled = std.mem.eql(u8, val_str, "y") or std.mem.eql(u8, val_str, "true");
         if (is_enabled) {

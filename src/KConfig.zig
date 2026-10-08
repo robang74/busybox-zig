@@ -65,6 +65,11 @@ pub const OptValue = union(OptType) {
     INT: i64,
 };
 
+pub const OptKeyValue = struct {
+    key: []const u8,
+    value: OptValue,
+};
+
 /// A range bound on an integer option (an integer value or reference to another config symbol).
 pub const Bound = union(enum) {
     int: i64,
@@ -901,15 +906,21 @@ pub const Result = struct {
     pub fn toText(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
         // Format active configuration into a line-delimited config file (removing JSON concept)
         var config_text = std.ArrayList(u8).empty;
+
         var it = self.map.iterator();
         while (it.next()) |entry| {
-            switch (entry.value_ptr.*) {
-                .BOOL => |v| try config_text.print(allocator, "{s} BOOL {s}\n", .{ entry.key_ptr.*, if (v) "y" else "n" }),
-                .STRING => |v| try config_text.print(allocator, "{s} STRING \"{s}\"\n", .{ entry.key_ptr.*, v }),
-                .INT => |v| try config_text.print(allocator, "{s} INT {d}\n", .{ entry.key_ptr.*, v }),
-                .HEX => |v| try config_text.print(allocator, "{s} HEX {s}\n", .{ entry.key_ptr.*, v }),
-                .TRISTATE => |v| try config_text.print(allocator, "{s} TRISTATE {s}\n", .{ entry.key_ptr.*, @tagName(v) }),
-            }
+            // TODO: parse this format in make_autoconf_h
+            try config_text.print(allocator, "{f}\n", .{std.json.fmt(OptKeyValue{
+                .key = entry.key_ptr.*,
+                .value = entry.value_ptr.*,
+            }, .{})});
+            // switch (entry.value_ptr.*) {
+            //     .BOOL => |v| try config_text.print(allocator, "{s} BOOL {s}\n", .{ entry.key_ptr.*, if (v) "y" else "n" }),
+            //     .STRING => |v| try config_text.print(allocator, "{s} STRING \"{s}\"\n", .{ entry.key_ptr.*, v }),
+            //     .INT => |v| try config_text.print(allocator, "{s} INT {d}\n", .{ entry.key_ptr.*, v }),
+            //     .HEX => |v| try config_text.print(allocator, "{s} HEX {s}\n", .{ entry.key_ptr.*, v }),
+            //     .TRISTATE => |v| try config_text.print(allocator, "{s} TRISTATE {s}\n", .{ entry.key_ptr.*, @tagName(v) }),
+            // }
         }
         return config_text.toOwnedSlice(allocator);
     }
@@ -926,6 +937,15 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
     var map = try Result.Map.init(b.allocator, &.{}, &.{});
     var selected = std.StringHashMap(void).init(b.allocator);
     defer selected.deinit();
+
+    if (b.option([]const u8, "kconfigfile", "load kconfig from a saved file")) |kconfig| {
+        b.dependOnFileContents(b.path(kconfig));
+        _ = std.Io.Dir.readFileAlloc(std.Io.Dir.cwd(), b.graph.io, kconfig, b.allocator, .unlimited) catch |err| {
+            std.log.err("read config: {s} {}", .{ kconfig, err });
+            @panic("READ CONFIG FAILED");
+        };
+        @panic("TODO: parse config file and return map");
+    }
 
     const is_linux = target.result.os.tag == .linux;
     const is_nommu = target.result.os.tag == .freestanding;
@@ -1010,7 +1030,7 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                             if (value < min) {
                                 b.invalid_user_input = true;
                                 std.log.err("Option '{s}' value {d} is less than range minimum {d}", .{ option.name, value, min });
-                                std.log.err("Range: {any}", .{ range });
+                                std.log.err("Range: {any}", .{range});
                                 return error.OutOfRange;
                             }
                         }
@@ -1018,7 +1038,7 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                             if (value > max) {
                                 b.invalid_user_input = true;
                                 std.log.err("Option '{s}' value {d} is greater than range maximum {d}", .{ option.name, value, max });
-                                std.log.err("Range: {any}", .{ range });
+                                std.log.err("Range: {any}", .{range});
                                 return error.OutOfRange;
                             }
                         }
