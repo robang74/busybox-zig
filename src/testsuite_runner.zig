@@ -30,6 +30,124 @@ pub const Options = struct {
     applets: []const []const u8 = &.{},
 };
 
+pub fn main(init: std.process.Init) !void {
+    const io = init.io;
+    const arena = init.arena.allocator();
+    const args = try init.minimal.args.toSlice(arena);
+
+    const options = parseArgs(args[1..], arena) catch |err| switch (err) {
+        error.HelpRequested => {
+            try std.Io.File.stdout().writeStreamingAll(io, usage);
+            return;
+        },
+        error.MissingRequiredArg, error.InvalidArg => {
+            try std.Io.File.stdout().writeStreamingAll(io, usage);
+            std.process.exit(1);
+        },
+        else => return err,
+    };
+
+    const code = try run(init, options);
+    if (code != 0) {
+        std.process.exit(code);
+    }
+}
+
+pub fn run(init: std.process.Init, options: Options) !u8 {
+    const gpa = init.gpa;
+    const io = init.io;
+    const arena = init.arena.allocator();
+    const cwd = std.Io.Dir.cwd();
+
+    // Generate unique temporary directory in .zig-cache/tmp
+    const now = std.Io.Clock.real.now(io).nanoseconds;
+    const tmp_rel_path = try std.fmt.allocPrint(arena, ".zig-cache/tmp/testsuite-{d}", .{now});
+    try cwd.createDirPath(io, tmp_rel_path);
+    defer cwd.deleteTree(io, tmp_rel_path) catch {};
+
+    var tmp_dir = try cwd.openDir(io, tmp_rel_path, .{ .iterate = true });
+    defer tmp_dir.close(io);
+
+    // 1. Copy testsuite tree into tmp_dir/testsuite
+    var ts_dst = try tmp_dir.createDirPathOpen(io, "testsuite", .{});
+    defer ts_dst.close(io);
+
+    var ts_src = try cwd.openDir(io, options.testsuite_path, .{ .iterate = true });
+    defer ts_src.close(io);
+
+    try copyTree(io, ts_src, ts_dst);
+    try sanitizeCopiedTests(io, gpa, ts_dst);
+
+    // 2. Prepare tmp_dir/bin and copy busybox
+    var bin_dst = try tmp_dir.createDirPathOpen(io, "bin", .{});
+    defer bin_dst.close(io);
+
+    try std.Io.Dir.copyFile(cwd, options.busybox_path, bin_dst, "busybox", io, .{});
+
+    // Also copy busybox to tmp_dir/busybox (satisfies ../../busybox lookups from inside testsuite/.tmpdir.*)
+    try std.Io.Dir.copyFile(cwd, options.busybox_path, tmp_dir, "busybox", io, .{});
+
+    // 3. Populate bin/.config
+    if (options.autoconf_path) |ac_path| {
+        const ac_content = try cwd.readFileAlloc(io, ac_path, gpa, .unlimited);
+        defer gpa.free(ac_content);
+
+        const dot_config_bytes = try convertAutoconfToDotConfig(gpa, ac_content);
+        defer gpa.free(dot_config_bytes);
+
+        const cfg_file = try bin_dst.createFile(io, ".config", .{});
+        defer cfg_file.close(io);
+        try cfg_file.writeStreamingAll(io, dot_config_bytes);
+    } else if (options.config_path) |cfg_path| {
+        try std.Io.Dir.copyFile(cwd, cfg_path, bin_dst, ".config", io, .{});
+    }
+
+    // 4. Resolve absolute paths for child process execution
+    const ts_abs_path = try cwd.realPathFileAlloc(io, try std.fmt.allocPrint(arena, "{s}/testsuite", .{tmp_rel_path}), arena);
+    const bin_abs_path = try cwd.realPathFileAlloc(io, try std.fmt.allocPrint(arena, "{s}/bin", .{tmp_rel_path}), arena);
+    const echo_bin_str = try std.fmt.allocPrint(arena, "{s}/busybox echo", .{bin_abs_path});
+
+    // 5. Update environment variables
+    try init.environ_map.put("bindir", bin_abs_path);
+    try init.environ_map.put("tsdir", ts_abs_path);
+    try init.environ_map.put("ECHO", echo_bin_str);
+    try init.environ_map.put("SKIP_INTERNET_TESTS", if (options.skip_internet) "1" else "");
+    try init.environ_map.put("SKIP_KNOWN_BUGS", if (options.skip_known_bugs) "1" else "");
+
+    const existing_path = init.environ_map.get("PATH") orelse "/bin:/usr/bin";
+    const new_path = try std.fmt.allocPrint(arena, "{s}:{s}", .{ bin_abs_path, existing_path });
+    try init.environ_map.put("PATH", new_path);
+
+    // 6. Build argv for running testsuite
+    var argv_list = std.ArrayList([]const u8).empty;
+    defer argv_list.deinit(arena);
+
+    try argv_list.append(arena, "/bin/sh");
+    try argv_list.append(arena, "runtest");
+    if (options.verbose) {
+        try argv_list.append(arena, "-v");
+    }
+    for (options.applets) |applet| {
+        try argv_list.append(arena, applet);
+    }
+
+    // 7. Spawn child process
+    var child = try std.process.spawn(io, .{
+        .argv = argv_list.items,
+        .cwd = .{ .path = ts_abs_path },
+        .environ_map = init.environ_map,
+        .stdin = .inherit,
+        .stdout = .inherit,
+        .stderr = .inherit,
+    });
+
+    const term = try child.wait(io);
+    return switch (term) {
+        .exited => |code| code,
+        else => 1,
+    };
+}
+
 pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Options {
     var busybox_path: ?[]const u8 = null;
     var testsuite_path: ?[]const u8 = null;
@@ -177,148 +295,6 @@ fn sanitizeCopiedTests(io: std.Io, gpa: std.mem.Allocator, ts_dir: std.Io.Dir) !
     } else |_| {}
 }
 
-pub fn run(init: std.process.Init, options: Options) !u8 {
-    const gpa = init.gpa;
-    const io = init.io;
-    const arena = init.arena.allocator();
-    const cwd = std.Io.Dir.cwd();
-
-    // Generate unique temporary directory in .zig-cache/tmp
-    const now = std.Io.Clock.real.now(io).nanoseconds;
-    const tmp_rel_path = try std.fmt.allocPrint(arena, ".zig-cache/tmp/testsuite-{d}", .{now});
-    try cwd.createDirPath(io, tmp_rel_path);
-    defer cwd.deleteTree(io, tmp_rel_path) catch {};
-
-    var tmp_dir = try cwd.openDir(io, tmp_rel_path, .{ .iterate = true });
-    defer tmp_dir.close(io);
-
-    // 1. Copy testsuite tree into tmp_dir/testsuite
-    var ts_dst = try tmp_dir.createDirPathOpen(io, "testsuite", .{});
-    defer ts_dst.close(io);
-
-    var ts_src = try cwd.openDir(io, options.testsuite_path, .{ .iterate = true });
-    defer ts_src.close(io);
-
-    try copyTree(io, ts_src, ts_dst);
-    try sanitizeCopiedTests(io, gpa, ts_dst);
-
-    // 2. Prepare tmp_dir/bin and copy busybox
-    var bin_dst = try tmp_dir.createDirPathOpen(io, "bin", .{});
-    defer bin_dst.close(io);
-
-    try std.Io.Dir.copyFile(cwd, options.busybox_path, bin_dst, "busybox", io, .{});
-
-    // Also copy busybox to tmp_dir/busybox (satisfies ../../busybox lookups from inside testsuite/.tmpdir.*)
-    try std.Io.Dir.copyFile(cwd, options.busybox_path, tmp_dir, "busybox", io, .{});
-
-    // 3. Populate bin/.config
-    if (options.autoconf_path) |ac_path| {
-        const ac_content = try cwd.readFileAlloc(io, ac_path, gpa, .unlimited);
-        defer gpa.free(ac_content);
-
-        const dot_config_bytes = try convertAutoconfToDotConfig(gpa, ac_content);
-        defer gpa.free(dot_config_bytes);
-
-        const cfg_file = try bin_dst.createFile(io, ".config", .{});
-        defer cfg_file.close(io);
-        try cfg_file.writeStreamingAll(io, dot_config_bytes);
-    } else if (options.config_path) |cfg_path| {
-        try std.Io.Dir.copyFile(cwd, cfg_path, bin_dst, ".config", io, .{});
-    }
-
-    // 4. Resolve absolute paths for child process execution
-    const ts_abs_path = try cwd.realPathFileAlloc(io, try std.fmt.allocPrint(arena, "{s}/testsuite", .{tmp_rel_path}), arena);
-    const bin_abs_path = try cwd.realPathFileAlloc(io, try std.fmt.allocPrint(arena, "{s}/bin", .{tmp_rel_path}), arena);
-    const echo_bin_str = try std.fmt.allocPrint(arena, "{s}/busybox echo", .{bin_abs_path});
-
-    // 5. Update environment variables
-    try init.environ_map.put("bindir", bin_abs_path);
-    try init.environ_map.put("tsdir", ts_abs_path);
-    try init.environ_map.put("ECHO", echo_bin_str);
-    try init.environ_map.put("SKIP_INTERNET_TESTS", if (options.skip_internet) "1" else "");
-    try init.environ_map.put("SKIP_KNOWN_BUGS", if (options.skip_known_bugs) "1" else "");
-
-    const existing_path = init.environ_map.get("PATH") orelse "/bin:/usr/bin";
-    const new_path = try std.fmt.allocPrint(arena, "{s}:{s}", .{ bin_abs_path, existing_path });
-    try init.environ_map.put("PATH", new_path);
-
-    // 6. Build argv for running testsuite
-    var argv_list = std.ArrayList([]const u8).empty;
-    defer argv_list.deinit(arena);
-
-    try argv_list.append(arena, "/bin/sh");
-    try argv_list.append(arena, "runtest");
-    if (options.verbose) {
-        try argv_list.append(arena, "-v");
-    }
-    for (options.applets) |applet| {
-        try argv_list.append(arena, applet);
-    }
-
-    // 7. Spawn child process
-    var child = try std.process.spawn(io, .{
-        .argv = argv_list.items,
-        .cwd = .{ .path = ts_abs_path },
-        .environ_map = init.environ_map,
-        .stdin = .inherit,
-        .stdout = .inherit,
-        .stderr = .inherit,
-    });
-
-    const term = try child.wait(io);
-    return switch (term) {
-        .exited => |code| code,
-        else => 1,
-    };
-}
-
-pub fn main(init: std.process.Init) !void {
-    const io = init.io;
-    const arena = init.arena.allocator();
-    const args = try init.minimal.args.toSlice(arena);
-
-    const options = parseArgs(args[1..], arena) catch |err| switch (err) {
-        error.HelpRequested => {
-            try std.Io.File.stdout().writeStreamingAll(io, usage);
-            return;
-        },
-        error.MissingRequiredArg, error.InvalidArg => {
-            try std.Io.File.stdout().writeStreamingAll(io, usage);
-            std.process.exit(1);
-        },
-        else => return err,
-    };
-
-    const code = try run(init, options);
-    if (code != 0) {
-        std.process.exit(code);
-    }
-}
-
-test "parseArgs parses flags and applets correctly" {
-    const test_args = &[_][]const u8{
-        "--busybox=zig-out/bin/busybox",
-        "--testsuite=testsuite",
-        "--autoconf=include/autoconf.h",
-        "-v",
-        "cat",
-        "echo",
-    };
-
-    const opts = try parseArgs(test_args, std.testing.allocator);
-    defer std.testing.allocator.free(opts.applets);
-
-    try std.testing.expectEqualStrings("zig-out/bin/busybox", opts.busybox_path);
-    try std.testing.expectEqualStrings("testsuite", opts.testsuite_path);
-    try std.testing.expectEqualStrings("include/autoconf.h", opts.autoconf_path.?);
-    try std.testing.expect(opts.verbose);
-    try std.testing.expect(opts.skip_internet);
-    try std.testing.expect(opts.skip_known_bugs);
-    try std.testing.expectEqual(@as(usize, 2), opts.applets.len);
-    try std.testing.expectEqualStrings("cat", opts.applets[0]);
-    try std.testing.expectEqualStrings("echo", opts.applets[1]);
-}
-
 test "parseArgs rejects missing arguments" {
     const test_args = &[_][]const u8{"--busybox=foo"};
     try std.testing.expectError(error.MissingRequiredArg, parseArgs(test_args, std.testing.allocator));
@@ -345,4 +321,28 @@ test "convertAutoconfToDotConfig converts preprocessor definitions" {
     try std.testing.expect(std.mem.indexOf(u8, dot_config, "CONFIG_PREFIX=\"./_install\"\n") != null);
     // ENABLE_* should not be in .config
     try std.testing.expect(std.mem.indexOf(u8, dot_config, "ENABLE_ECHO") == null);
+}
+
+test "parseArgs parses flags and applets correctly" {
+    const test_args = &[_][]const u8{
+        "--busybox=zig-out/bin/busybox",
+        "--testsuite=testsuite",
+        "--autoconf=include/autoconf.h",
+        "-v",
+        "cat",
+        "echo",
+    };
+
+    const opts = try parseArgs(test_args, std.testing.allocator);
+    defer std.testing.allocator.free(opts.applets);
+
+    try std.testing.expectEqualStrings("zig-out/bin/busybox", opts.busybox_path);
+    try std.testing.expectEqualStrings("testsuite", opts.testsuite_path);
+    try std.testing.expectEqualStrings("include/autoconf.h", opts.autoconf_path.?);
+    try std.testing.expect(opts.verbose);
+    try std.testing.expect(opts.skip_internet);
+    try std.testing.expect(opts.skip_known_bugs);
+    try std.testing.expectEqual(@as(usize, 2), opts.applets.len);
+    try std.testing.expectEqualStrings("cat", opts.applets[0]);
+    try std.testing.expectEqualStrings("echo", opts.applets[1]);
 }
