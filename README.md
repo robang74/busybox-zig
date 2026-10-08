@@ -113,10 +113,20 @@ Because `KConfig` defaults all fields to empty slices, `src/KConfig.zon` can be 
 
 ## Testing and Formatting
 
-Run the unit test suite across all Zig sources (`KConfig.zig`, `template_file_contents.zig`, `make_autoconf_h.zig`, `gen_build_files.zig`, and `make_usage_compressed.zig`):
+Run the unit tests across all Zig sources and the full BusyBox testsuite:
 
 ```bash
 zig build test
+```
+
+Run the BusyBox testsuite independently (or filter to specific applets):
+
+```bash
+# Run all testsuite tests
+zig build testsuite
+
+# Run tests for specific applets
+zig build testsuite -- cat echo date
 ```
 
 Format the repository:

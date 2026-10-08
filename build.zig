@@ -369,6 +369,39 @@ pub fn build(b: *Build) !void {
         .root_module = make_usage_compressed_mod,
     });
     test_step.dependOn(&b.addRunArtifact(make_usage_compressed_tests).step);
+
+    const testsuite_runner_exe = b.addExecutable(.{
+        .name = "testsuite_runner",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/testsuite_runner.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+        }),
+    });
+    b.installArtifact(testsuite_runner_exe);
+
+    const testsuite_run = b.addRunArtifact(testsuite_runner_exe);
+    testsuite_run.addPrefixedFileArg("--busybox=", exe.getEmittedBin());
+    testsuite_run.addPrefixedDirectoryArg("--testsuite=", busybox_dep.path("testsuite"));
+    testsuite_run.addPrefixedFileArg("--autoconf=", autoconf_h);
+    testsuite_run.addPassthruArgs();
+
+    const testsuite_step = b.step("testsuite", "Run the BusyBox testsuite");
+    testsuite_step.dependOn(&testsuite_run.step);
+
+    const testsuite_runner_tests = b.addTest(.{
+        .name = "test-testsuite_runner",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/testsuite_runner.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(testsuite_runner_tests).step);
+
+    if (target.result.cpu.arch == b.graph.host.result.cpu.arch and target.result.os.tag == b.graph.host.result.os.tag) {
+        test_step.dependOn(&testsuite_run.step);
+    }
 }
 
 const flags: []const []const u8 = &.{

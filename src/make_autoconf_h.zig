@@ -227,12 +227,12 @@ test "formatOption BOOL enabled and disabled" {
     defer alloc.deinit();
     const writer = &alloc.writer;
 
-    try formatOption(writer, "FEATURE_ECHO", "BOOL", "y");
+    try formatOption(writer, .{ "FEATURE_ECHO", .{ .BOOL = true } });
     try std.testing.expect(std.mem.indexOf(u8, alloc.written(), "#define CONFIG_FEATURE_ECHO 1") != null);
     try std.testing.expect(std.mem.indexOf(u8, alloc.written(), "#define ENABLE_FEATURE_ECHO 1") != null);
 
     alloc.clearRetainingCapacity();
-    try formatOption(writer, "FEATURE_ECHO", "BOOL", "n");
+    try formatOption(writer, .{ "FEATURE_ECHO", .{ .BOOL = false } });
     try std.testing.expect(std.mem.indexOf(u8, alloc.written(), "#undef CONFIG_FEATURE_ECHO") != null);
     try std.testing.expect(std.mem.indexOf(u8, alloc.written(), "#define ENABLE_FEATURE_ECHO 0") != null);
 }

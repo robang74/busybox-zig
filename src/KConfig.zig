@@ -912,9 +912,9 @@ pub const Result = struct {
 
         var it = self.map.iterator();
         while (it.next()) |entry| {
-            try config_list.append(allocator, .{entry.key_ptr.*, entry.value_ptr.*});
+            try config_list.append(allocator, .{ entry.key_ptr.*, entry.value_ptr.* });
         }
-        
+
         var config_text = std.Io.Writer.Allocating.init(allocator);
         try std.zon.stringify.serialize(config_list.items, .{}, &config_text.writer);
         return config_text.toOwnedSlice();
