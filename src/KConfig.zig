@@ -5,7 +5,7 @@
 //! `src/generated/KConfig.zon`.
 //!
 //! Key capabilities:
-//! - Canonical topological sorting: options are ordered such that all prerequisite
+//! - topological sorting: options are ordered such that all prerequisite
 //!   dependencies appear before dependants.
 //! - Default-empty initialization: `KConfig` has default values on all fields, allowing
 //!   `src/generated/KConfig.zon` to be initialized to `.{}` for easy removal and regeneration.
@@ -18,7 +18,7 @@ const KConfig = @This();
 
 pub const Index = u32;
 
-/// All KConfig configuration options, canonically sorted with dependencies before dependants.
+/// All KConfig configuration options, topoligically sorted with dependencies before dependants.
 options: []const Option = &.{},
 
 /// All menu sections declared via `menu` ... `endmenu`.
@@ -534,7 +534,7 @@ pub const Wip = struct {
         }
     }
 
-    /// Completes parsing, performs canonical topological sort, and marks finished.
+    /// Completes parsing, performs topological sort, and marks finished.
     pub fn finish(self: *Wip) !void {
         try self.finishBlock();
         const sorted = try topologicalSort(self.gpa, self.options.items);
@@ -745,7 +745,7 @@ pub const Wip = struct {
     }
 };
 
-/// Canonically sorts configuration options so that prerequisite dependencies appear before dependants.
+/// Topologically sorts configuration options so that prerequisite dependencies appear before dependants.
 /// Ties are broken deterministically by alphabetical order of option names.
 /// Cycles (if any) are broken gracefully by scheduling the option with the minimum remaining prerequisites.
 pub fn topologicalSort(allocator: std.mem.Allocator, options: []Option) ![]Option {

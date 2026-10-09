@@ -20,6 +20,7 @@ const BB_VERSION = "1.38.0";
 pub fn build(b: *Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    const fmtcheck = b.option(bool, "fmtcheck", "error on non conforming formatting") orelse false;
 
     const busybox_dep = b.dependency("busybox", .{});
     const translate_c_dep = b.dependency("translate_c", .{});
@@ -240,7 +241,7 @@ pub fn build(b: *Build) !void {
             "build.zig.zon",
             "src",
         }),
-        .check = b.option(bool, "fmtcheck", "error on non conforming formatting") orelse false,
+        .check = fmtcheck,
     });
     b.step("fmt", "Format source files").dependOn(&fmt.step);
 
