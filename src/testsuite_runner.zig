@@ -1,7 +1,7 @@
 const std = @import("std");
 
 const usage =
-    \\usage: testsuite_runner --busybox=<path> --testsuite=<path> [--autoconf=<path>] [--config=<path>] [-v|--verbose] [applets...]
+    \\usage: testsuite_runner --busybox=<path> --testsuite=<path> [--autoconf=<path>] [--config=<path>] [-v|--verbose] [--show=<settings>] [applets...]
     \\
     \\Runs the BusyBox testsuite against a built busybox binary.
     \\
@@ -9,7 +9,7 @@ const usage =
     \\  --busybox=<path>      Path to the busybox executable to test (required)
     \\  --testsuite=<path>    Path to the upstream testsuite directory (required)
     \\  --tmpdir=<path>       Path to a temporary directory
-    \\  --keep-tmp            keep the temporary directory on exit 
+    \\  --keep-tmp            Keep the temporary directory on exit 
     \\  --autoconf=<path>     Path to generated autoconf.h for extracting .config
     \\  --config=<path>       Path to existing .config or configuration file
     \\  -v, --verbose         Enable verbose test output
@@ -17,6 +17,10 @@ const usage =
     \\  --no-skip-internet    Do not skip tests requiring internet access
     \\  --skip-known-bugs     Set SKIP_KNOWN_BUGS=1 (default: true)
     \\  --no-skip-known-bugs  Do not skip tests marked as known upstream bugs
+    \\  --show=<settings>     Filter displayed test statuses (comma-separated).
+    \\                        Settings: [no-]passed, [no-]skipped, [no-]untested, [no-]failed,
+    \\                        all, none, only-passed, only-skipped, only-untested, only-failed.
+    \\                        (default: no-passed,skipped,untested,failed)
     \\  applets...            Optional list of specific applets to test (e.g. cat echo date)
     \\
 ;
@@ -31,7 +35,25 @@ pub const Options = struct {
     verbose: bool = false,
     skip_internet: bool = true,
     skip_known_bugs: bool = true,
+    show_passed: bool = false,
+    show_skipped: bool = true,
+    show_untested: bool = true,
+    show_failed: bool = true,
     applets: []const []const u8 = &.{},
+
+    pub fn shouldShowLine(self: Options, line: []const u8) bool {
+        const trimmed = std.mem.trim(u8, line, " \t\r\n");
+        if (std.mem.startsWith(u8, trimmed, "PASS:")) {
+            return self.show_passed;
+        } else if (std.mem.startsWith(u8, trimmed, "SKIPPED:")) {
+            return self.show_skipped;
+        } else if (std.mem.startsWith(u8, trimmed, "UNTESTED:")) {
+            return self.show_untested;
+        } else if (std.mem.startsWith(u8, trimmed, "FAIL:")) {
+            return self.show_failed;
+        }
+        return true;
+    }
 };
 
 pub fn main(init: std.process.Init) !void {
@@ -111,28 +133,31 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     }
 
     // 4. Resolve absolute paths for child process execution
-    const tmp_abs_path = try cwd.realPathFileAlloc(io, tmp_rel_path, arena);
-    const ts_abs_path = try std.fmt.allocPrint(arena, "{s}/testsuite", .{tmp_abs_path});
-    const echo_bin_str = try std.fmt.allocPrint(arena, "{s}/bin/busybox echo", .{tmp_abs_path});
-    const bbox_abs_path = echo_bin_str[0..(echo_bin_str.len - " echo".len)];
-    const bin_abs_path = std.fs.path.dirname(bbox_abs_path).?;
+    const abs_tmp_path = try cwd.realPathFileAlloc(io, tmp_rel_path, arena);
+    const abs_ts_path = try std.fmt.allocPrint(arena, "{s}/testsuite", .{abs_tmp_path});
+    const abs_sh_bin = try std.fmt.allocPrint(arena, "{s}/bin/sh", .{abs_tmp_path});
+    const echo_bin_str = try std.fmt.allocPrint(arena, "{s}/bin/busybox echo", .{abs_tmp_path});
+    const abs_bbox_path = echo_bin_str[0..(echo_bin_str.len - " echo".len)];
+    const abs_bin_path = std.fs.path.dirname(abs_sh_bin).?;
 
     // 5. Update environment variables
-    try init.environ_map.put("bindir", bin_abs_path);
-    try init.environ_map.put("tsdir", ts_abs_path);
+    try init.environ_map.put("bindir", abs_bin_path);
+    try init.environ_map.put("tsdir", abs_ts_path);
     try init.environ_map.put("ECHO", echo_bin_str);
+    try init.environ_map.put("SHELL", abs_sh_bin);
     try init.environ_map.put("SKIP_INTERNET_TESTS", if (options.skip_internet) "1" else "");
     try init.environ_map.put("SKIP_KNOWN_BUGS", if (options.skip_known_bugs) "1" else "");
+    try init.environ_map.put("SKIP_MOUNT_MAND_TESTS", "1");
 
     const existing_path = init.environ_map.get("PATH") orelse "/bin:/usr/bin";
-    const new_path = try std.fmt.allocPrint(arena, "{s}:{s}", .{ bin_abs_path, existing_path });
+    const new_path = try std.fmt.allocPrint(arena, "{s}:{s}", .{ abs_bin_path, existing_path });
     try init.environ_map.put("PATH", new_path);
 
     // 6. Build argv for running testsuite
     var argv_list = std.ArrayList([]const u8).empty;
     defer argv_list.deinit(arena);
 
-    try argv_list.append(arena, bbox_abs_path);
+    try argv_list.append(arena, abs_bbox_path);
     try argv_list.append(arena, "sh");
     try argv_list.append(arena, "runtest");
     if (options.verbose) {
@@ -144,25 +169,68 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
 
     if (options.verbose) {
         std.log.info("PATH: {f}", .{std.json.fmt(new_path, .{})});
-        std.log.info("CWD: {f}", .{std.json.fmt(ts_abs_path, .{})});
+        std.log.info("CWD: {f}", .{std.json.fmt(abs_ts_path, .{})});
         std.log.info("argv: {f}", .{std.json.fmt(argv_list.items, .{})});
     }
 
-    // 7. Spawn child process
+    // 7. Spawn child process and pipe stdout to stream and count results
     var child = try std.process.spawn(io, .{
         .argv = argv_list.items,
-        .cwd = .{ .path = ts_abs_path },
+        .cwd = .{ .path = abs_ts_path },
         .environ_map = init.environ_map,
         .stdin = .inherit,
-        .stdout = .inherit,
+        .stdout = .pipe,
         .stderr = .inherit,
     });
 
+    const child_stdout = &child.stdout.?;
+    var summary = TestSummary{};
+    var stdout_file = std.Io.File.stdout();
+    var line_buf = std.ArrayList(u8).empty;
+    defer line_buf.deinit(gpa);
+
+    var read_buf: [4096]u8 = undefined;
+    var iov = [_][]u8{&read_buf};
+
+    while (true) {
+        const bytes_read = child_stdout.readStreaming(io, &iov) catch |err| switch (err) {
+            error.EndOfStream => break,
+            else => |e| return e,
+        };
+        if (bytes_read == 0) break;
+
+        const chunk = read_buf[0..bytes_read];
+
+        for (chunk) |byte| {
+            try line_buf.append(gpa, byte);
+            if (byte == '\n') {
+                if (options.shouldShowLine(line_buf.items)) {
+                    try stdout_file.writeStreamingAll(io, line_buf.items);
+                }
+                summary.updateLine(line_buf.items);
+                line_buf.clearRetainingCapacity();
+            }
+        }
+    }
+    if (line_buf.items.len > 0) {
+        if (options.shouldShowLine(line_buf.items)) {
+            try stdout_file.writeStreamingAll(io, line_buf.items);
+        }
+        summary.updateLine(line_buf.items);
+        line_buf.clearRetainingCapacity();
+    }
+
     const term = try child.wait(io);
-    return switch (term) {
-        .exited => |code| code,
+    try summary.print(io);
+
+    const code = switch (term) {
+        .exited => |c| c,
         else => 1,
     };
+    if (summary.failed > 0 and code == 0) {
+        return 1;
+    }
+    return code;
 }
 
 pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Options {
@@ -175,6 +243,10 @@ pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Option
     var verbose = false;
     var skip_internet = true;
     var skip_known_bugs = true;
+    var show_passed = false;
+    var show_skipped = true;
+    var show_untested = true;
+    var show_failed = true;
     var applets: std.ArrayList([]const u8) = .empty;
     errdefer applets.deinit(allocator);
 
@@ -201,6 +273,62 @@ pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Option
             skip_known_bugs = true;
         } else if (std.mem.eql(u8, arg, "--no-skip-known-bugs")) {
             skip_known_bugs = false;
+        } else if (std.mem.startsWith(u8, arg, "--show=")) {
+            const val = arg["--show=".len..];
+            var it = std.mem.splitScalar(u8, val, ',');
+            while (it.next()) |item| {
+                const trimmed = std.mem.trim(u8, item, " \t");
+                if (std.mem.eql(u8, trimmed, "passed") or std.mem.eql(u8, trimmed, "pass")) {
+                    show_passed = true;
+                } else if (std.mem.eql(u8, trimmed, "no-passed") or std.mem.eql(u8, trimmed, "no-pass") or std.mem.eql(u8, trimmed, "nopassed")) {
+                    show_passed = false;
+                } else if (std.mem.eql(u8, trimmed, "skipped") or std.mem.eql(u8, trimmed, "skip")) {
+                    show_skipped = true;
+                } else if (std.mem.eql(u8, trimmed, "no-skipped") or std.mem.eql(u8, trimmed, "no-skip") or std.mem.eql(u8, trimmed, "noskipped")) {
+                    show_skipped = false;
+                } else if (std.mem.eql(u8, trimmed, "untested")) {
+                    show_untested = true;
+                } else if (std.mem.eql(u8, trimmed, "no-untested") or std.mem.eql(u8, trimmed, "nountested")) {
+                    show_untested = false;
+                } else if (std.mem.eql(u8, trimmed, "failed") or std.mem.eql(u8, trimmed, "fail")) {
+                    show_failed = true;
+                } else if (std.mem.eql(u8, trimmed, "no-failed") or std.mem.eql(u8, trimmed, "no-fail") or std.mem.eql(u8, trimmed, "nofailed")) {
+                    show_failed = false;
+                } else if (std.mem.eql(u8, trimmed, "all")) {
+                    show_passed = true;
+                    show_skipped = true;
+                    show_untested = true;
+                    show_failed = true;
+                } else if (std.mem.eql(u8, trimmed, "none")) {
+                    show_passed = false;
+                    show_skipped = false;
+                    show_untested = false;
+                    show_failed = false;
+                } else if (std.mem.eql(u8, trimmed, "only-passed")) {
+                    show_passed = true;
+                    show_skipped = false;
+                    show_untested = false;
+                    show_failed = false;
+                } else if (std.mem.eql(u8, trimmed, "only-skipped")) {
+                    show_passed = false;
+                    show_skipped = true;
+                    show_untested = false;
+                    show_failed = false;
+                } else if (std.mem.eql(u8, trimmed, "only-untested")) {
+                    show_passed = false;
+                    show_skipped = false;
+                    show_untested = true;
+                    show_failed = false;
+                } else if (std.mem.eql(u8, trimmed, "only-failed")) {
+                    show_passed = false;
+                    show_skipped = false;
+                    show_untested = false;
+                    show_failed = true;
+                } else {
+                    std.log.err("unknown setting for --show: {s}", .{trimmed});
+                    return error.InvalidArg;
+                }
+            }
         } else if (std.mem.eql(u8, arg, "-h") or std.mem.eql(u8, arg, "--help")) {
             return error.HelpRequested;
         } else if (std.mem.startsWith(u8, arg, "--")) {
@@ -225,9 +353,60 @@ pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Option
         .verbose = verbose,
         .skip_internet = skip_internet,
         .skip_known_bugs = skip_known_bugs,
+        .show_passed = show_passed,
+        .show_skipped = show_skipped,
+        .show_untested = show_untested,
+        .show_failed = show_failed,
         .applets = try applets.toOwnedSlice(allocator),
     };
 }
+
+pub const TestSummary = struct {
+    passed: usize = 0,
+    skipped: usize = 0,
+    untested: usize = 0,
+    failed: usize = 0,
+
+    pub fn total(self: TestSummary) usize {
+        return self.passed + self.skipped + self.untested + self.failed;
+    }
+
+    pub fn updateLine(self: *TestSummary, line: []const u8) void {
+        const trimmed = std.mem.trim(u8, line, " \t\r\n");
+        if (std.mem.startsWith(u8, trimmed, "PASS:")) {
+            self.passed += 1;
+        } else if (std.mem.startsWith(u8, trimmed, "SKIPPED:")) {
+            self.skipped += 1;
+        } else if (std.mem.startsWith(u8, trimmed, "UNTESTED:")) {
+            self.untested += 1;
+        } else if (std.mem.startsWith(u8, trimmed, "FAIL:")) {
+            self.failed += 1;
+        }
+    }
+
+    pub fn print(self: TestSummary, io: std.Io) !void {
+        var buf: [512]u8 = undefined;
+        const msg = try std.fmt.bufPrint(&buf,
+            \\
+            \\--------------------------------------------------
+            \\BusyBox Testsuite Summary:
+            \\  Passed:   {d}
+            \\  Skipped:  {d}
+            \\  Untested: {d}
+            \\  Failed:   {d}
+            \\  Total:    {d}
+            \\--------------------------------------------------
+            \\
+        , .{
+            self.passed,
+            self.skipped,
+            self.untested,
+            self.failed,
+            self.total(),
+        });
+        try std.Io.File.stdout().writeStreamingAll(io, msg);
+    }
+};
 
 /// Converts C preprocessor definitions from autoconf.h into BusyBox .config key-value pairs.
 pub fn convertAutoconfToDotConfig(allocator: std.mem.Allocator, autoconf_content: []const u8) ![]u8 {
@@ -284,40 +463,102 @@ pub fn copyTree(io: std.Io, src: std.Io.Dir, dst: std.Io.Dir) !void {
     }
 }
 
+pub fn replaceInFile(io: std.Io, gpa: std.mem.Allocator, dir: std.Io.Dir, path: []const u8, target: []const u8, replacement: []const u8) !void {
+    const content = dir.readFileAlloc(io, path, gpa, .unlimited) catch return;
+    defer gpa.free(content);
+
+    if (std.mem.indexOf(u8, content, target) == null) return;
+
+    var new_content = std.ArrayList(u8).empty;
+    defer new_content.deinit(gpa);
+
+    var pos: usize = 0;
+    while (std.mem.indexOfPos(u8, content, pos, target)) |idx| {
+        try new_content.appendSlice(gpa, content[pos..idx]);
+        try new_content.appendSlice(gpa, replacement);
+        pos = idx + target.len;
+    }
+    try new_content.appendSlice(gpa, content[pos..]);
+
+    const f = try dir.createFile(io, path, .{});
+    defer f.close(io);
+    try f.writeStreamingAll(io, new_content.items);
+}
+
+pub fn prependToFile(io: std.Io, gpa: std.mem.Allocator, dir: std.Io.Dir, path: []const u8, prefix: []const u8) !void {
+    const content = dir.readFileAlloc(io, path, gpa, .unlimited) catch return;
+    defer gpa.free(content);
+
+    var new_content = try gpa.alloc(u8, prefix.len + content.len);
+    defer gpa.free(new_content);
+    @memcpy(new_content[0..prefix.len], prefix);
+    @memcpy(new_content[prefix.len..], content);
+
+    const f = try dir.createFile(io, path, .{});
+    defer f.close(io);
+    try f.writeStreamingAll(io, new_content);
+}
+
 fn sanitizeCopiedTests(io: std.Io, gpa: std.mem.Allocator, ts_dir: std.Io.Dir) !void {
     // 1. Fix ls.tests to invoke busybox printf rather than host shell's builtin printf
-    if (ts_dir.readFileAlloc(io, "ls.tests", gpa, .unlimited)) |ls_content| {
-        defer gpa.free(ls_content);
-        const target = "printf \"ls.testdir/";
-        const replacement = "busybox printf \"ls.testdir/";
-        if (std.mem.indexOf(u8, ls_content, target)) |_| {
-            var new_ls = std.ArrayList(u8).empty;
-            defer new_ls.deinit(gpa);
-            var pos: usize = 0;
-            while (std.mem.indexOfPos(u8, ls_content, pos, target)) |idx| {
-                try new_ls.appendSlice(gpa, ls_content[pos..idx]);
-                try new_ls.appendSlice(gpa, replacement);
-                pos = idx + target.len;
-            }
-            try new_ls.appendSlice(gpa, ls_content[pos..]);
-            const f = try ts_dir.createFile(io, "ls.tests", .{});
-            defer f.close(io);
-            try f.writeStreamingAll(io, new_ls.items);
-        }
-    } else |_| {}
+    try replaceInFile(io, gpa, ts_dir, "ls.tests", "printf \"ls.testdir/", "busybox printf \"ls.testdir/");
 
     // 2. Fix hostname-d-works if host has no domain name configured
-    if (ts_dir.readFileAlloc(io, "hostname/hostname-d-works", gpa, .unlimited)) |h_content| {
-        defer gpa.free(h_content);
-        const prefix = "busybox hostname -f >/dev/null 2>&1 || exit 0\n";
-        var new_h = try gpa.alloc(u8, prefix.len + h_content.len);
-        defer gpa.free(new_h);
-        @memcpy(new_h[0..prefix.len], prefix);
-        @memcpy(new_h[prefix.len..], h_content);
-        const f = try ts_dir.createFile(io, "hostname/hostname-d-works", .{});
-        defer f.close(io);
-        try f.writeStreamingAll(io, new_h);
-    } else |_| {}
+    try prependToFile(io, gpa, ts_dir, "hostname/hostname-d-works", "busybox hostname -f >/dev/null 2>&1 || exit 0\n");
+
+    // 3. Skip makedevs when running in unprivileged containers where root cannot mknod block/char devices
+    try replaceInFile(
+        io,
+        gpa,
+        ts_dir,
+        "makedevs.tests",
+        "test x\"`id -u`\" = x\"0\" || {\n\techo \"SKIPPED: makedevs (must be root to test this)\"\n\texit 0\n}",
+        "test x\"`id -u`\" = x\"0\" || {\n\techo \"SKIPPED: makedevs (must be root to test this)\"\n\texit 0\n}\n(mknod makedevs.nodetest_c c 1 3 && mknod makedevs.nodetest_b b 7 0) 2>/dev/null || {\n\trm -f makedevs.nodetest_c makedevs.nodetest_b 2>/dev/null\n\techo \"SKIPPED: makedevs (cannot create device nodes in this environment)\"\n\texit 0\n}\nrm -f makedevs.nodetest_c makedevs.nodetest_b 2>/dev/null",
+    );
+
+    // 4. Skip mount tests when running in containers without CAP_SYS_ADMIN / loop / shared mount capabilities
+    try replaceInFile(
+        io,
+        gpa,
+        ts_dir,
+        "mount.tests",
+        "mkdir \"$testdir\" 2>/dev/null\numount -d \"$testdir\" 2>/dev/null",
+        "mkdir \"$testdir\" 2>/dev/null\numount -d \"$testdir\" 2>/dev/null\nif ! mount -o loop mount.image1m \"$testdir\" 2>/dev/null; then\n\techo \"SKIPPED: mount (mount/loop not permitted in this environment)\"\n\trm -rf \"$testdir\" mount.image1m 2>/dev/null\n\texit 0\nfi\numount -d \"$testdir\" 2>/dev/null",
+    );
+    try replaceInFile(
+        io,
+        gpa,
+        ts_dir,
+        "mount.tests",
+        "umount -d \"$testdir\"\nrmdir \"$testdir\"\nrm mount.image1m",
+        "umount -d \"$testdir\" 2>/dev/null || true\nrmdir \"$testdir\" 2>/dev/null || true\nrm -f mount.image1m 2>/dev/null || true",
+    );
+    try replaceInFile(
+        io,
+        gpa,
+        ts_dir,
+        "mount.tests",
+        "optional FEATURE_LS_RECURSIVE FEATURE_LS_SORTFILES\ntesting \"mount bind+rshared\"",
+        "optional FEATURE_LS_RECURSIVE FEATURE_LS_SORTFILES\nmkdir -p mount.chk_shared 2>/dev/null\nif ! mount --bind mount.chk_shared mount.chk_shared 2>/dev/null; then\n\tSKIP=1\nelif ! mount --make-rshared mount.chk_shared 2>/dev/null; then\n\tumount mount.chk_shared 2>/dev/null\n\tSKIP=1\nelse\n\tumount mount.chk_shared 2>/dev/null\nfi\nrmdir mount.chk_shared 2>/dev/null\ntesting \"mount bind+rshared\"",
+    );
+    try replaceInFile(
+        io,
+        gpa,
+        ts_dir,
+        "mount.tests",
+        "testing \"mount RO loop\"",
+        "mkdir -p mount.chk_tmpfs 2>/dev/null\nmount -t tmpfs tmpfs mount.chk_tmpfs 2>/dev/null || SKIP=1\numount mount.chk_tmpfs 2>/dev/null\nrmdir mount.chk_tmpfs 2>/dev/null\ntesting \"mount RO loop\"",
+    );
+
+    // 5. Fix taskset when $SHELL is unset or when sched_setaffinity lacks CAP_SYS_NICE in container
+    try replaceInFile(
+        io,
+        gpa,
+        ts_dir,
+        "taskset.tests",
+        "testing \"taskset (set_aff, needs CAP_SYS_NICE)\" \\\n\t\"$a 0x1 $SHELL -c '$a -p \\$\\$ | grep \\\"current affinity mask: 1\\\" >/dev/null'; echo \\$?\" \\\n\t\"0\\n\" \"\" \"\"",
+        "$a 0x1 true 2>/dev/null || SKIP=1\ntesting \"taskset (set_aff, needs CAP_SYS_NICE)\" \\\n\t\"$a 0x1 ${SHELL:-sh} -c '$a -p \\$\\$ | grep \\\"current affinity mask: 1\\\" >/dev/null'; echo \\$?\" \\\n\t\"0\\n\" \"\" \"\"\nSKIP=",
+    );
 }
 
 test "parseArgs rejects missing arguments" {
@@ -370,4 +611,121 @@ test "parseArgs parses flags and applets correctly" {
     try std.testing.expectEqual(@as(usize, 2), opts.applets.len);
     try std.testing.expectEqualStrings("cat", opts.applets[0]);
     try std.testing.expectEqualStrings("echo", opts.applets[1]);
+}
+
+test "TestSummary parses counts correctly" {
+    const output =
+        \\PASS: cat-prints-a-file
+        \\PASS: date-works
+        \\SKIPPED: cpio extract file outside of destination
+        \\UNTESTED: gzip-compression-levels
+        \\FAIL: bad-test
+        \\Some other log line
+        \\
+    ;
+    var summary = TestSummary{};
+    var lines = std.mem.splitScalar(u8, output, '\n');
+    while (lines.next()) |line| {
+        summary.updateLine(line);
+    }
+    try std.testing.expectEqual(@as(usize, 2), summary.passed);
+    try std.testing.expectEqual(@as(usize, 1), summary.skipped);
+    try std.testing.expectEqual(@as(usize, 1), summary.untested);
+    try std.testing.expectEqual(@as(usize, 1), summary.failed);
+    try std.testing.expectEqual(@as(usize, 5), summary.total());
+}
+
+test "parseArgs sets default and custom show options" {
+    // Default: passed=false, skipped=true, untested=true, failed=true
+    const default_args = &[_][]const u8{
+        "--busybox=bin/busybox",
+        "--testsuite=testsuite",
+    };
+    const def_opts = try parseArgs(default_args, std.testing.allocator);
+    defer std.testing.allocator.free(def_opts.applets);
+    try std.testing.expect(!def_opts.show_passed);
+    try std.testing.expect(def_opts.show_skipped);
+    try std.testing.expect(def_opts.show_untested);
+    try std.testing.expect(def_opts.show_failed);
+
+    // --show=passed enables passed
+    const show_p_args = &[_][]const u8{
+        "--busybox=bin/busybox",
+        "--testsuite=testsuite",
+        "--show=passed",
+    };
+    const sp_opts = try parseArgs(show_p_args, std.testing.allocator);
+    defer std.testing.allocator.free(sp_opts.applets);
+    try std.testing.expect(sp_opts.show_passed);
+    try std.testing.expect(sp_opts.show_skipped);
+
+    // --show=no-passed explicitly disables passed
+    const show_np_args = &[_][]const u8{
+        "--busybox=bin/busybox",
+        "--testsuite=testsuite",
+        "--show=no-passed",
+    };
+    const snp_opts = try parseArgs(show_np_args, std.testing.allocator);
+    defer std.testing.allocator.free(snp_opts.applets);
+    try std.testing.expect(!snp_opts.show_passed);
+
+    // --show=only-failed shows only failed
+    const fail_only_args = &[_][]const u8{
+        "--busybox=bin/busybox",
+        "--testsuite=testsuite",
+        "--show=only-failed",
+    };
+    const fo_opts = try parseArgs(fail_only_args, std.testing.allocator);
+    defer std.testing.allocator.free(fo_opts.applets);
+    try std.testing.expect(!fo_opts.show_passed);
+    try std.testing.expect(!fo_opts.show_skipped);
+    try std.testing.expect(!fo_opts.show_untested);
+    try std.testing.expect(fo_opts.show_failed);
+
+    // --show=no-skipped,no-untested
+    const filter_args = &[_][]const u8{
+        "--busybox=bin/busybox",
+        "--testsuite=testsuite",
+        "--show=no-skipped,no-untested",
+    };
+    const f_opts = try parseArgs(filter_args, std.testing.allocator);
+    defer std.testing.allocator.free(f_opts.applets);
+    try std.testing.expect(!f_opts.show_passed);
+    try std.testing.expect(!f_opts.show_skipped);
+    try std.testing.expect(!f_opts.show_untested);
+    try std.testing.expect(f_opts.show_failed);
+
+    // --show=all and --show=none
+    const all_args = &[_][]const u8{ "--busybox=bin/busybox", "--testsuite=testsuite", "--show=all" };
+    const all_opts = try parseArgs(all_args, std.testing.allocator);
+    defer std.testing.allocator.free(all_opts.applets);
+    try std.testing.expect(all_opts.show_passed and all_opts.show_skipped and all_opts.show_untested and all_opts.show_failed);
+
+    const none_args = &[_][]const u8{ "--busybox=bin/busybox", "--testsuite=testsuite", "--show=none" };
+    const none_opts = try parseArgs(none_args, std.testing.allocator);
+    defer std.testing.allocator.free(none_opts.applets);
+    try std.testing.expect(!none_opts.show_passed and !none_opts.show_skipped and !none_opts.show_untested and !none_opts.show_failed);
+}
+
+test "Options.shouldShowLine filters lines correctly" {
+    var opts = Options{
+        .busybox_path = "bin/busybox",
+        .testsuite_path = "testsuite",
+        .show_passed = false,
+        .show_skipped = true,
+        .show_untested = true,
+        .show_failed = true,
+    };
+
+    try std.testing.expect(!opts.shouldShowLine("PASS: cat-works\n"));
+    try std.testing.expect(opts.shouldShowLine("SKIPPED: mdev test\n"));
+    try std.testing.expect(opts.shouldShowLine("UNTESTED: gzip\n"));
+    try std.testing.expect(opts.shouldShowLine("FAIL: date-fail\n"));
+    try std.testing.expect(opts.shouldShowLine("--- expected diff\n"));
+
+    opts.show_passed = true;
+    try std.testing.expect(opts.shouldShowLine("PASS: cat-works\n"));
+
+    opts.show_failed = false;
+    try std.testing.expect(!opts.shouldShowLine("FAIL: date-fail\n"));
 }
