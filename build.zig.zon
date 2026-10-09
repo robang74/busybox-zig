@@ -17,7 +17,6 @@
         "build.zig.zon",
         "README.md",
         "src",
-        "include",
     },
     .fingerprint = 0x8507fae147510348,
 }

@@ -3,6 +3,8 @@
 A native Zig build system for [BusyBox](https://busybox.net/), completely replacing
 upstream's GNU Make and Kbuild infrastructure with native `build.zig` steps in Zig 0.17.
 
+This build code is MIT licensed, busybox itself is GPLv2 licensed.
+
 ## Key Features
 
 - **No Kbuild / Make Dependency**: Compiles directly from upstream sources using Zig's C toolchain.
