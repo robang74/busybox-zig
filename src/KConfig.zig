@@ -944,7 +944,7 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
     var selected = std.StringHashMap(void).init(b.allocator);
     defer selected.deinit();
 
-    if (b.option([]const u8, "kconfigfile", "load kconfig from a saved zon file")) |kconfig| {
+    if (b.option([]const u8, "kconfigzonfile", "load kconfig from a saved zon file")) |kconfig| {
         const lazy_path: std.Build.LazyPath = if (std.fs.path.isAbsolute(kconfig))
             b.graph.cwdRelativePath(kconfig)
         else
