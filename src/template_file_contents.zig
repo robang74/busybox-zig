@@ -151,7 +151,7 @@ pub fn main(init: std.process.Init) !void {
 }
 
 pub fn renderTemplate(
-    writer: anytype,
+    writer: *std.Io.Writer,
     template_text: []const u8,
     replacements: []Replacement,
 ) !void {
@@ -211,24 +211,16 @@ test "sanitizeLineContinuations removes trailing whitespace after backslashes" {
 }
 
 test "renderTemplate replaces template keys" {
-    const TestWriter = struct {
-        list: std.ArrayList(u8) = .empty,
-        allocator: std.mem.Allocator,
-
-        pub fn writeAll(self: *@This(), bytes: []const u8) !void {
-            try self.list.appendSlice(self.allocator, bytes);
-        }
-    };
-
     var reps = [_]Replacement{
         .{ .key = "NAME", .val = "world" },
         .{ .key = "GREET", .val = "hello" },
     };
-    var tw = TestWriter{ .allocator = std.testing.allocator };
-    defer tw.list.deinit(std.testing.allocator);
+    var alloc_w = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer alloc_w.deinit();
+    const writer = &alloc_w.writer;
 
-    try renderTemplate(&tw, "GREET, NAME! GREET again.", &reps);
-    try std.testing.expectEqualStrings("hello, world! hello again.", tw.list.items);
+    try renderTemplate(writer, "GREET, NAME! GREET again.", &reps);
+    try std.testing.expectEqualStrings("hello, world! hello again.", alloc_w.written());
     try std.testing.expectEqual(@as(usize, 1), reps[0].used);
     try std.testing.expectEqual(@as(usize, 2), reps[1].used);
 }
