@@ -924,7 +924,18 @@ pub const Result = struct {
 pub const AddOptionsError = error{
     OutOfRange,
     OutOfMemory,
+    InvalidUserInput,
 };
+
+pub fn parseZonConfig(allocator: std.mem.Allocator, source: [:0]const u8) !Options {
+    var diag: std.zon.parse.Diagnostics = undefined;
+    return std.zon.parse.fromSlice(Options, .{
+        .source = source,
+        .gpa = allocator,
+        .arena = allocator,
+        .diagnostics = &diag,
+    });
+}
 
 /// Populates an active configuration map using `std.Build` options with sane defaults
 /// based on the selected target and prerequisite dependency constraints.
@@ -933,13 +944,38 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
     var selected = std.StringHashMap(void).init(b.allocator);
     defer selected.deinit();
 
-    if (b.option([]const u8, "kconfigfile", "load kconfig from a saved file")) |kconfig| {
-        b.dependOnFileContents(b.path(kconfig));
-        _ = std.Io.Dir.readFileAlloc(std.Io.Dir.cwd(), b.graph.io, kconfig, b.allocator, .unlimited) catch |err| {
-            std.log.err("read config: {s} {}", .{ kconfig, err });
-            @panic("READ CONFIG FAILED");
+    if (b.option([]const u8, "kconfigfile", "load kconfig from a saved zon file")) |kconfig| {
+        const lazy_path: std.Build.LazyPath = if (std.fs.path.isAbsolute(kconfig))
+            b.graph.cwdRelativePath(kconfig)
+        else
+            b.path(kconfig);
+        b.dependOnFileContents(lazy_path);
+
+        const config_bytes = std.Io.Dir.cwd().readFileAllocOptions(b.graph.io, kconfig, b.allocator, .unlimited, .@"1", 0) catch |err| {
+            std.log.err("read config file '{s}': {}", .{ kconfig, err });
+            b.invalid_user_input = true;
+            return error.InvalidUserInput;
         };
-        @panic("TODO: parse config file and return map");
+
+        const parsed_options = parseZonConfig(b.allocator, config_bytes) catch |err| {
+            std.log.err("parse config file '{s}': {}", .{ kconfig, err });
+            b.invalid_user_input = true;
+            return error.InvalidUserInput;
+        };
+
+        for (parsed_options) |entry| {
+            try map.put(b.allocator, entry[0], entry[1]);
+        }
+        for (self.options) |option| {
+            if (map.get(option.name) == null) {
+                std.log.err("missing option in config file: '{s}': {s}", .{ kconfig, option.name });
+                b.invalid_user_input = true;
+                return error.InvalidUserInput;
+            }
+        }
+        return .{
+            .map = map,
+        };
     }
 
     const is_linux = target.result.os.tag == .linux;
@@ -1124,4 +1160,26 @@ test "CFile isEnabled evaluation" {
     try std.testing.expect(cfile1.isEnabled(res));
     try std.testing.expect(!cfile2.isEnabled(res));
     try std.testing.expect(cfile_uncond.isEnabled(res));
+}
+
+test "parseZonConfig parses options from ZON string" {
+    const allocator = std.testing.allocator;
+    const zon_source: [:0]const u8 =
+        \\.{
+        \\    .{ "ACPID", .{ .BOOL = true } },
+        \\    .{ "BUSYBOX_EXEC_PATH", .{ .STRING = "/proc/self/exe" } },
+        \\    .{ "BZIP2_SMALL", .{ .INT = 8 } },
+        \\}
+    ;
+    var arena = std.heap.ArenaAllocator.init(allocator);
+    defer arena.deinit();
+
+    const parsed = try parseZonConfig(arena.allocator(), zon_source);
+    try std.testing.expectEqual(@as(usize, 3), parsed.len);
+    try std.testing.expectEqualStrings("ACPID", parsed[0][0]);
+    try std.testing.expect(parsed[0][1].BOOL);
+    try std.testing.expectEqualStrings("BUSYBOX_EXEC_PATH", parsed[1][0]);
+    try std.testing.expectEqualStrings("/proc/self/exe", parsed[1][1].STRING);
+    try std.testing.expectEqualStrings("BZIP2_SMALL", parsed[2][0]);
+    try std.testing.expectEqual(@as(i64, 8), parsed[2][1].INT);
 }
