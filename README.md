@@ -19,7 +19,7 @@ This build code is MIT licensed, busybox itself is GPLv2 licensed.
 
 ### Prerequisites
 
-- Zig `0.17.0` (managed via [anyzig](https://github.com/mitchellh/anyzig) or installed locally).
+- Zig `0.17.0`
 
 ### Compile BusyBox
 
@@ -36,14 +36,6 @@ Test the build:
 ```bash
 ./zig-out/bin/busybox --help
 ./zig-out/bin/busybox echo "Hello from Zig BusyBox!"
-```
-
-### Cross-Compilation
-
-To cross-compile for any supported architecture, specify the `-Dtarget` flag:
-
-```bash
-zig build -Dtarget=aarch64-linux-musl
 ```
 
 ### Supported Targets
@@ -70,23 +62,36 @@ All targets listed below are tested and verified to compile cleanly with the nat
 | **LoongArch (64-bit)**  | `loongarch64-linux-musl`   | musl  | Static  | Verified |
 
 
-### Install Generated Headers
+## Build Process
 
-Generate and install C headers (`autoconf_inner.h`, `applet_tables.h`, `NUM_APPLETS.h`, etc.):
+Busybox uses `autoconf`, KConfig and custom `//config:`, `//usage:` and `//applet:` snippets
+in c file comments for build configuration. To replace thos with build.zig
+we run a `gen_build_files.zig` command across the busybox codebase, extracting
+the snippets and creating a `KConfig.zon` that is committed to this repository.
+When `zig build` is run, we compile `KConfig.zon` into the configurer and use
+its information to add `-D` options, generate `autoconf.h` and select the source
+files we need to include in the compilation of `libbb` and the `busybox` executable.
 
-```bash
-zig build headers
+### Implicit `autoconf.h` inclusion
+
+the C code in busybox relies on the implicit inclusion of the generated `autoconf.h`
+by using `-include autoconf.h` in the c compiler command line.
+This only works if the header is present in the c compiler process's working
+directory, and we work around that by generating wrapper c files that look like this:
+
+```
+#include "autoconf.h"
+#include "<path/to/actual/c/file/inside/busybox/repo.c>"
 ```
 
----
+As opposed to the `-include` solution, `#include` can make use of `-I` include paths
+that con be set from a `build.zig` `LazyPath`.
 
-## Regenerating `src/KConfig.zon` and Sources
+### Regenerating `src/generated/KConfig.zon` and Sources
 
 The configuration database (`src/KConfig.zon`) is automatically derived from the upstream BusyBox repository.
 
 Because `KConfig` defaults all fields to empty slices, `src/KConfig.zon` can be initialized to an empty struct (`.{}`) without causing compile errors in `build.zig`.
-
-### Regeneration Workflow
 
 1. **optionally reset `src/KConfig.zon` to empty**:
 

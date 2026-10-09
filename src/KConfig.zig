@@ -2,13 +2,13 @@
 //!
 //! This module parses Busybox Kconfig definitions (from `Config.in`, `Config.src`,
 //! and inline `//config:` C comments) into a structured schema (`KConfig`) stored in
-//! `src/KConfig.zon`.
+//! `src/generated/KConfig.zon`.
 //!
 //! Key capabilities:
 //! - Canonical topological sorting: options are ordered such that all prerequisite
 //!   dependencies appear before dependants.
 //! - Default-empty initialization: `KConfig` has default values on all fields, allowing
-//!   `src/KConfig.zon` to be initialized to `.{}` for easy removal and regeneration.
+//!   `src/generated/KConfig.zon` to be initialized to `.{}` for easy removal and regeneration.
 //! - Runtime configuration headers: avoids compile-time branch quota exhaustion from
 //!   `ConfigHeader` by using `make_autoconf_h` at runtime.
 //! - Source file tracking: records C and assembly files along with their enabling conditions.

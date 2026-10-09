@@ -7,7 +7,7 @@
 //!   compile-time branch quota exhaustion (`@setEvalBranchQuota`).
 //! - Source file resolution powered by `bb_config.cfiles`, automatically tracking C/assembly
 //!   sources based on active KConfig conditions.
-//! - Default-empty initialization support: `src/KConfig.zon` can be initialized to `.{}` and
+//! - Default-empty initialization support: `src/generated/KConfig.zon` can be initialized to `.{}` and
 //!   regenerated using `zig build update-src`.
 
 const std = @import("std");
