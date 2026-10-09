@@ -55,8 +55,7 @@ pub fn build(b: *Build) !void {
 
     const h_wf = b.addWriteFiles();
     const h_include = h_wf.getDirectory().path(b, "include");
-    _ = h_wf.addCopyFile(busybox_dep.path("include/libbb.h"), "include/zig_busybox/libbb.h");
-    _ = h_wf.addCopyFile(busybox_dep.path("include/busybox.h"), "include/zig_busybox/busybox.h");
+    // _ = h_wf.addCopyFile(busybox_dep.path("include/libbb.h"), "include/zig_busybox/libbb.h");
     const common_bufsiz_h = h_wf.add("include/common_bufsiz.h",
         \\enum { COMMON_BUFSIZE = 1024 };
         \\extern char bb_common_bufsiz1[];
@@ -83,7 +82,7 @@ pub fn build(b: *Build) !void {
     });
 
     apptables.root_module.addIncludePath(b.path("src/generated/include"));
-    apptables.root_module.addIncludePath(b.path("include"));
+    // apptables.root_module.addIncludePath(b.path("include"));
     apptables.root_module.addIncludePath(h_include);
     apptables.root_module.addIncludePath(autoconf_include);
     const apptables_run = b.addRunArtifact(apptables);
@@ -162,7 +161,7 @@ pub fn build(b: *Build) !void {
     });
 
     libbbmod.addIncludePath(b.path("src/generated/include"));
-    libbbmod.addIncludePath(b.path("include"));
+    // libbbmod.addIncludePath(b.path("include"));
     libbbmod.addIncludePath(autoconf_include);
     libbbmod.addIncludePath(h_include);
     libbbmod.addIncludePath(num_applets.dirname());
@@ -182,7 +181,7 @@ pub fn build(b: *Build) !void {
     });
     b.installArtifact(exe);
 
-    busybox.addIncludePath(b.path("include"));
+    // busybox.addIncludePath(b.path("include"));
     busybox.addIncludePath(num_applets.dirname());
     busybox.addIncludePath(h_include);
     busybox.addIncludePath(autoconf_include);
