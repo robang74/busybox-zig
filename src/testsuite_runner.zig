@@ -137,7 +137,6 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     const abs_ts_path = try std.fmt.allocPrint(arena, "{s}/testsuite", .{abs_tmp_path});
     const abs_sh_bin = try std.fmt.allocPrint(arena, "{s}/bin/sh", .{abs_tmp_path});
     const echo_bin_str = try std.fmt.allocPrint(arena, "{s}/bin/busybox echo", .{abs_tmp_path});
-    const abs_bbox_path = echo_bin_str[0..(echo_bin_str.len - " echo".len)];
     const abs_bin_path = std.fs.path.dirname(abs_sh_bin).?;
 
     // 5. Update environment variables
@@ -157,8 +156,7 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     var argv_list = std.ArrayList([]const u8).empty;
     defer argv_list.deinit(arena);
 
-    try argv_list.append(arena, abs_bbox_path);
-    try argv_list.append(arena, "sh");
+    try argv_list.append(arena, abs_sh_bin);
     try argv_list.append(arena, "runtest");
     if (options.verbose) {
         try argv_list.append(arena, "-v");
