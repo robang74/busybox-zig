@@ -183,7 +183,14 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
 
     const child_stdout = &child.stdout.?;
     var summary = TestSummary{};
-    var stdout_file = std.Io.File.stdout();
+    const stdout_file = std.Io.File.stdout();
+    var stdout_buf: [4096]u8 = undefined;
+    var stdout_w = stdout_file.writerStreaming(io, &stdout_buf);
+    const stdout_writer = &stdout_w.interface;
+
+    var filter = OutputFilter.init(gpa, options, &summary);
+    defer filter.deinit();
+
     var line_buf = std.ArrayList(u8).empty;
     defer line_buf.deinit(gpa);
 
@@ -202,21 +209,17 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
         for (chunk) |byte| {
             try line_buf.append(gpa, byte);
             if (byte == '\n') {
-                if (options.shouldShowLine(line_buf.items)) {
-                    try stdout_file.writeStreamingAll(io, line_buf.items);
-                }
-                summary.updateLine(line_buf.items);
+                try filter.processLine(line_buf.items, stdout_writer);
                 line_buf.clearRetainingCapacity();
             }
         }
     }
     if (line_buf.items.len > 0) {
-        if (options.shouldShowLine(line_buf.items)) {
-            try stdout_file.writeStreamingAll(io, line_buf.items);
-        }
-        summary.updateLine(line_buf.items);
+        try filter.processLine(line_buf.items, stdout_writer);
         line_buf.clearRetainingCapacity();
     }
+    try filter.finish(stdout_writer);
+    try stdout_writer.flush();
 
     const term = try child.wait(io);
     try summary.print(io);
@@ -403,6 +406,104 @@ pub const TestSummary = struct {
             self.total(),
         });
         try std.Io.File.stdout().writeStreamingAll(io, msg);
+    }
+};
+
+pub const OutputFilter = struct {
+    allocator: std.mem.Allocator,
+    options: Options,
+    summary: *TestSummary,
+    pre_buffer: std.ArrayList(u8),
+    hide_failure_trailing: bool = false,
+
+    pub fn init(allocator: std.mem.Allocator, options: Options, summary: *TestSummary) OutputFilter {
+        return .{
+            .allocator = allocator,
+            .options = options,
+            .summary = summary,
+            .pre_buffer = .empty,
+            .hide_failure_trailing = false,
+        };
+    }
+
+    pub fn deinit(self: *OutputFilter) void {
+        self.pre_buffer.deinit(self.allocator);
+    }
+
+    pub fn processLine(self: *OutputFilter, line: []const u8, writer: *std.Io.Writer) !void {
+        const trimmed = std.mem.trim(u8, line, " \t\r\n");
+        const is_sep = std.mem.startsWith(u8, trimmed, "========");
+        const is_pass = std.mem.startsWith(u8, trimmed, "PASS:");
+        const is_fail = std.mem.startsWith(u8, trimmed, "FAIL:");
+        const is_skipped = std.mem.startsWith(u8, trimmed, "SKIPPED:");
+        const is_untested = std.mem.startsWith(u8, trimmed, "UNTESTED:");
+
+        if (is_sep) {
+            // New verbose test header starts.
+            if (self.pre_buffer.items.len > 0) {
+                try writer.writeAll(self.pre_buffer.items);
+                self.pre_buffer.clearRetainingCapacity();
+            }
+            self.hide_failure_trailing = false;
+            try self.pre_buffer.appendSlice(self.allocator, line);
+        } else if (is_pass) {
+            self.summary.passed += 1;
+            self.hide_failure_trailing = false;
+            if (self.options.show_passed) {
+                if (self.pre_buffer.items.len > 0) {
+                    try writer.writeAll(self.pre_buffer.items);
+                }
+                try writer.writeAll(line);
+            }
+            self.pre_buffer.clearRetainingCapacity();
+        } else if (is_fail) {
+            self.summary.failed += 1;
+            if (self.options.show_failed) {
+                self.hide_failure_trailing = false;
+                if (self.pre_buffer.items.len > 0) {
+                    try writer.writeAll(self.pre_buffer.items);
+                }
+                try writer.writeAll(line);
+            } else {
+                self.hide_failure_trailing = true;
+            }
+            self.pre_buffer.clearRetainingCapacity();
+        } else if (is_skipped) {
+            self.summary.skipped += 1;
+            self.hide_failure_trailing = false;
+            if (self.options.show_skipped) {
+                if (self.pre_buffer.items.len > 0) {
+                    try writer.writeAll(self.pre_buffer.items);
+                }
+                try writer.writeAll(line);
+            }
+            self.pre_buffer.clearRetainingCapacity();
+        } else if (is_untested) {
+            self.summary.untested += 1;
+            self.hide_failure_trailing = false;
+            if (self.options.show_untested) {
+                if (self.pre_buffer.items.len > 0) {
+                    try writer.writeAll(self.pre_buffer.items);
+                }
+                try writer.writeAll(line);
+            }
+            self.pre_buffer.clearRetainingCapacity();
+        } else {
+            if (self.pre_buffer.items.len > 0) {
+                try self.pre_buffer.appendSlice(self.allocator, line);
+            } else if (self.hide_failure_trailing) {
+                // Suppress trailing diff or script output of hidden failure
+            } else {
+                try writer.writeAll(line);
+            }
+        }
+    }
+
+    pub fn finish(self: *OutputFilter, writer: *std.Io.Writer) !void {
+        if (self.pre_buffer.items.len > 0) {
+            try writer.writeAll(self.pre_buffer.items);
+            self.pre_buffer.clearRetainingCapacity();
+        }
     }
 };
 
@@ -726,4 +827,207 @@ test "Options.shouldShowLine filters lines correctly" {
 
     opts.show_failed = false;
     try std.testing.expect(!opts.shouldShowLine("FAIL: date-fail\n"));
+}
+
+fn runFilterStream(allocator: std.mem.Allocator, opts: Options, input: []const u8, summary: *TestSummary) ![]u8 {
+    var alloc_w = std.Io.Writer.Allocating.init(allocator);
+    errdefer alloc_w.deinit();
+    const writer = &alloc_w.writer;
+
+    var filter = OutputFilter.init(allocator, opts, summary);
+    defer filter.deinit();
+
+    var line_buf = std.ArrayList(u8).empty;
+    defer line_buf.deinit(allocator);
+
+    for (input) |b| {
+        try line_buf.append(allocator, b);
+        if (b == '\n') {
+            try filter.processLine(line_buf.items, writer);
+            line_buf.clearRetainingCapacity();
+        }
+    }
+    if (line_buf.items.len > 0) {
+        try filter.processLine(line_buf.items, writer);
+        line_buf.clearRetainingCapacity();
+    }
+    try filter.finish(writer);
+
+    return alloc_w.toOwnedSlice();
+}
+
+test "OutputFilter hides verbose passed test by default" {
+    const input =
+        \\======================
+        \\echo -ne '' >input
+        \\echo -ne '[qwe]' | tr '[q-z]' '_Q-Z+'
+        \\PASS: tr does not treat [] in [a-z] as special
+        \\
+    ;
+    const opts = Options{
+        .busybox_path = "bb",
+        .testsuite_path = "ts",
+        .show_passed = false,
+        .show_failed = true,
+        .show_skipped = true,
+        .show_untested = true,
+    };
+    var summary = TestSummary{};
+    const output = try runFilterStream(std.testing.allocator, opts, input, &summary);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings("", output);
+    try std.testing.expectEqual(@as(usize, 1), summary.passed);
+    try std.testing.expectEqual(@as(usize, 0), summary.failed);
+}
+
+test "OutputFilter shows verbose passed test when show_passed is true" {
+    const input =
+        \\======================
+        \\echo -ne '' >input
+        \\echo -ne '[qwe]' | tr '[q-z]' '_Q-Z+'
+        \\PASS: tr does not treat [] in [a-z] as special
+        \\
+    ;
+    const opts = Options{
+        .busybox_path = "bb",
+        .testsuite_path = "ts",
+        .show_passed = true,
+    };
+    var summary = TestSummary{};
+    const output = try runFilterStream(std.testing.allocator, opts, input, &summary);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(input, output);
+    try std.testing.expectEqual(@as(usize, 1), summary.passed);
+}
+
+test "OutputFilter shows verbose failed test with diff by default" {
+    const input =
+        \\======================
+        \\echo -ne 'foo' >input
+        \\FAIL: my-failing-test
+        \\--- expected
+        \\+++ actual
+        \\@@ -1 +1 @@
+        \\-foo
+        \\+bar
+        \\
+    ;
+    const opts = Options{
+        .busybox_path = "bb",
+        .testsuite_path = "ts",
+        .show_failed = true,
+    };
+    var summary = TestSummary{};
+    const output = try runFilterStream(std.testing.allocator, opts, input, &summary);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(input, output);
+    try std.testing.expectEqual(@as(usize, 1), summary.failed);
+}
+
+test "OutputFilter hides verbose failed test and its diff when show_failed is false" {
+    const input =
+        \\======================
+        \\echo -ne 'foo' >input
+        \\FAIL: my-failing-test
+        \\--- expected
+        \\+++ actual
+        \\@@ -1 +1 @@
+        \\-foo
+        \\+bar
+        \\PASS: next-test
+        \\
+    ;
+    const opts = Options{
+        .busybox_path = "bb",
+        .testsuite_path = "ts",
+        .show_failed = false,
+        .show_passed = true,
+    };
+    var summary = TestSummary{};
+    const output = try runFilterStream(std.testing.allocator, opts, input, &summary);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings("PASS: next-test\n", output);
+    try std.testing.expectEqual(@as(usize, 1), summary.failed);
+    try std.testing.expectEqual(@as(usize, 1), summary.passed);
+}
+
+test "OutputFilter hides old-style test failure script trace when show_failed is false" {
+    const input =
+        \\FAIL: gzip-compression-levels
+        \\+ wc -c
+        \\+ which busybox
+        \\+ busybox gzip -c -1 busybox
+        \\SKIPPED: cpio extract
+        \\
+    ;
+    const opts = Options{
+        .busybox_path = "bb",
+        .testsuite_path = "ts",
+        .show_failed = false,
+        .show_skipped = true,
+    };
+    var summary = TestSummary{};
+    const output = try runFilterStream(std.testing.allocator, opts, input, &summary);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings("SKIPPED: cpio extract\n", output);
+    try std.testing.expectEqual(@as(usize, 1), summary.failed);
+    try std.testing.expectEqual(@as(usize, 1), summary.skipped);
+}
+
+test "OutputFilter handles tsort separator" {
+    const input =
+        \\============
+        \\echo "a b" | tsort >actual
+        \\PASS: tsort simple
+        \\
+    ;
+    const opts_hide = Options{
+        .busybox_path = "bb",
+        .testsuite_path = "ts",
+        .show_passed = false,
+    };
+    var summary_hide = TestSummary{};
+    const output_hide = try runFilterStream(std.testing.allocator, opts_hide, input, &summary_hide);
+    defer std.testing.allocator.free(output_hide);
+    try std.testing.expectEqualStrings("", output_hide);
+
+    const opts_show = Options{
+        .busybox_path = "bb",
+        .testsuite_path = "ts",
+        .show_passed = true,
+    };
+    var summary_show = TestSummary{};
+    const output_show = try runFilterStream(std.testing.allocator, opts_show, input, &summary_show);
+    defer std.testing.allocator.free(output_show);
+    try std.testing.expectEqualStrings(input, output_show);
+}
+
+test "OutputFilter preserves diagnostics outside test blocks" {
+    const input =
+        \\info: starting tests
+        \\======================
+        \\echo -ne '' >input
+        \\PASS: test1
+        \\warning: something happened
+        \\======================
+        \\echo -ne '' >input
+        \\PASS: test2
+        \\
+    ;
+    const opts = Options{
+        .busybox_path = "bb",
+        .testsuite_path = "ts",
+        .show_passed = false,
+    };
+    var summary = TestSummary{};
+    const output = try runFilterStream(std.testing.allocator, opts, input, &summary);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings("info: starting tests\nwarning: something happened\n", output);
+    try std.testing.expectEqual(@as(usize, 2), summary.passed);
 }
