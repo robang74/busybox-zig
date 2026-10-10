@@ -1161,6 +1161,9 @@ pub fn resolveDefaultOptions(
     target: std.Build.ResolvedTarget,
     map: *Result.Map,
 ) AddOptionsError!Result {
+    // TODO: target specific defaults
+    _ = target;
+
     var selected = std.StringHashMap(void).init(b.allocator);
     defer selected.deinit();
 
@@ -1174,9 +1177,6 @@ pub fn resolveDefaultOptions(
         }
     }
 
-    const is_linux = target.result.os.tag == .linux;
-    const is_nommu = target.result.os.tag == .freestanding;
-
     for (self.options) |option| {
         const is_selected = selected.contains(option.name);
         const deps_satisfied = areDependenciesSatisfied(option.depdendencies, map.*);
@@ -1188,21 +1188,7 @@ pub fn resolveDefaultOptions(
 
                 // Sane defaults based on selected target and known multicall constraints
                 var baseline_default: bool = if (option.default) |d| d.BOOL else false;
-                if (std.mem.eql(u8, option.name, "NOMMU")) {
-                    baseline_default = is_nommu;
-                } else if (std.mem.eql(u8, option.name, "DESKTOP")) {
-                    baseline_default = is_linux;
-                } else if (std.mem.eql(u8, option.name, "LFS")) {
-                    baseline_default = is_linux;
-                } else if (std.mem.eql(u8, option.name, "SHA1_HWACCEL") or
-                    std.mem.eql(u8, option.name, "SHA256_HWACCEL"))
-                {
-                    const is_x86 = target.result.cpu.arch.isX86();
-                    baseline_default = is_x86;
-                } else if (std.mem.eql(u8, option.name, "FEATURE_INDIVIDUAL") or
-                    std.mem.eql(u8, option.name, "FEATURE_SHARED_BUSYBOX") or
-                    std.mem.eql(u8, option.name, "FEATURE_LIBBUSYBOX_STATIC") or
-                    std.mem.eql(u8, option.name, "SELINUX") or
+                if (std.mem.eql(u8, option.name, "SELINUX") or
                     std.mem.eql(u8, option.name, "TC") or
                     std.mem.eql(u8, option.name, "FEATURE_NSLOOKUP_BIG"))
                 {
