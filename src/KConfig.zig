@@ -915,6 +915,12 @@ pub const Result = struct {
             try config_list.append(allocator, .{ entry.key_ptr.*, entry.value_ptr.* });
         }
 
+        std.mem.sort(OptKeyValue, config_list.items, {}, struct {
+            fn lessThan(_: void, a: OptKeyValue, b: OptKeyValue) bool {
+                return std.mem.order(u8, a[0], b[0]) == .lt;
+            }
+        }.lessThan);
+
         var config_text = std.Io.Writer.Allocating.init(allocator);
         try std.zon.stringify.serialize(config_list.items, .{}, &config_text.writer);
         return config_text.toOwnedSlice();
@@ -1182,4 +1188,30 @@ test "parseZonConfig parses options from ZON string" {
     try std.testing.expectEqualStrings("/proc/self/exe", parsed[1][1].STRING);
     try std.testing.expectEqualStrings("BZIP2_SMALL", parsed[2][0]);
     try std.testing.expectEqual(@as(i64, 8), parsed[2][1].INT);
+}
+
+test "toZon sorts keys alphabetically" {
+    const allocator = std.testing.allocator;
+    var map = try Result.Map.init(allocator, &.{}, &.{});
+    defer map.deinit(allocator);
+
+    // Insert keys out of alphabetical order
+    try map.put(allocator, "BZIP2_SMALL", .{ .INT = 8 });
+    try map.put(allocator, "ACPID", .{ .BOOL = true });
+    try map.put(allocator, "BUSYBOX_EXEC_PATH", .{ .STRING = "/proc/self/exe" });
+
+    const res = Result{ .map = map };
+    const zon_text = try res.toZon(allocator);
+    defer allocator.free(zon_text);
+
+    var arena = std.heap.ArenaAllocator.init(allocator);
+    defer arena.deinit();
+
+    const zon_z = try arena.allocator().dupeSentinel(u8, zon_text, 0);
+    const parsed = try parseZonConfig(arena.allocator(), zon_z);
+
+    try std.testing.expectEqual(@as(usize, 3), parsed.len);
+    try std.testing.expectEqualStrings("ACPID", parsed[0][0]);
+    try std.testing.expectEqualStrings("BUSYBOX_EXEC_PATH", parsed[1][0]);
+    try std.testing.expectEqualStrings("BZIP2_SMALL", parsed[2][0]);
 }
