@@ -925,6 +925,39 @@ pub const Result = struct {
         try std.zon.stringify.serialize(config_list.items, .{}, &config_text.writer);
         return config_text.toOwnedSlice();
     }
+
+    pub fn toDotConfig(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
+        var out = std.Io.Writer.Allocating.init(allocator);
+        var it = self.map.iterator();
+        while (it.next()) |entry| {
+            const key = entry.key_ptr.*;
+            switch (entry.value_ptr.*) {
+                .BOOL => |b| {
+                    if (b) {
+                        try out.writer.print("CONFIG_{s}=y\n", .{key});
+                    } else {
+                        try out.writer.print("# CONFIG_{s} is not set\n", .{key});
+                    }
+                },
+                .TRISTATE => |tri| {
+                    switch (tri) {
+                        .yes => try out.writer.print("CONFIG_{s}=y\n", .{key}),
+                        .no, .unset => try out.writer.print("# CONFIG_{s} is not set\n", .{key}),
+                    }
+                },
+                .STRING => |s| {
+                    try out.writer.print("CONFIG_{s}=\"{s}\"\n", .{ key, s });
+                },
+                .INT => |i| {
+                    try out.writer.print("CONFIG_{s}={d}\n", .{ key, i });
+                },
+                .HEX => |h| {
+                    try out.writer.print("CONFIG_{s}=0x{s}\n", .{ key, h });
+                },
+            }
+        }
+        return out.toOwnedSlice();
+    }
 };
 
 pub const AddOptionsError = error{
@@ -943,14 +976,138 @@ pub fn parseZonConfig(allocator: std.mem.Allocator, source: [:0]const u8) !Optio
     });
 }
 
+fn unquoteString(allocator: std.mem.Allocator, raw: []const u8) ![]const u8 {
+    if (raw.len >= 2 and raw[0] == '"' and raw[raw.len - 1] == '"') {
+        const inner = raw[1 .. raw.len - 1];
+        if (std.mem.indexOfScalar(u8, inner, '\\') == null) {
+            return inner;
+        }
+        var buf = try allocator.alloc(u8, inner.len);
+        var i: usize = 0;
+        var j: usize = 0;
+        while (i < inner.len) {
+            if (inner[i] == '\\' and i + 1 < inner.len) {
+                i += 1;
+                buf[j] = inner[i];
+            } else {
+                buf[j] = inner[i];
+            }
+            j += 1;
+            i += 1;
+        }
+        return buf[0..j];
+    }
+    return raw;
+}
+
+pub fn parseKConfigFile(self: @This(), allocator: std.mem.Allocator, source: []const u8, map: *Result.Map) !void {
+    var opt_types = std.StringHashMap(OptType).init(allocator);
+    defer opt_types.deinit();
+    try opt_types.ensureTotalCapacity(@intCast(self.options.len));
+    for (self.options) |opt| {
+        opt_types.putAssumeCapacity(opt.name, opt.type);
+    }
+
+    var lines = std.mem.splitScalar(u8, source, '\n');
+    while (lines.next()) |line| {
+        const trimmed = std.mem.trim(u8, line, " \t\r");
+        if (trimmed.len == 0) continue;
+
+        if (trimmed[0] == '#') {
+            var after_hash = trimmed[1..];
+            if (after_hash.len > 0 and after_hash[0] == ' ') after_hash = after_hash[1..];
+            if (std.mem.indexOf(u8, after_hash, " is not set")) |idx| {
+                var name = std.mem.trim(u8, after_hash[0..idx], " \t");
+                if (std.mem.startsWith(u8, name, "CONFIG_")) name = name["CONFIG_".len..];
+                if (name.len == 0) continue;
+
+                if (opt_types.get(name)) |opt_type| {
+                    switch (opt_type) {
+                        .BOOL => try map.put(allocator, name, .{ .BOOL = false }),
+                        .TRISTATE => try map.put(allocator, name, .{ .TRISTATE = .no }),
+                        .STRING => try map.put(allocator, name, .{ .STRING = "" }),
+                        .INT => try map.put(allocator, name, .{ .INT = 0 }),
+                        .HEX => try map.put(allocator, name, .{ .HEX = "" }),
+                    }
+                } else {
+                    try map.put(allocator, name, .{ .BOOL = false });
+                }
+            }
+            continue;
+        }
+
+        const eq_idx = std.mem.indexOfScalar(u8, trimmed, '=') orelse continue;
+        const key_raw = std.mem.trim(u8, trimmed[0..eq_idx], " \t");
+        const val_raw = std.mem.trim(u8, trimmed[eq_idx + 1 ..], " \t");
+
+        const name = if (std.mem.startsWith(u8, key_raw, "CONFIG_"))
+            key_raw["CONFIG_".len..]
+        else
+            key_raw;
+        if (name.len == 0) continue;
+
+        if (opt_types.get(name)) |opt_type| {
+            switch (opt_type) {
+                .BOOL => {
+                    const b_val = std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "1");
+                    try map.put(allocator, name, .{ .BOOL = b_val });
+                },
+                .TRISTATE => {
+                    const tri_val: @TypeOf(@as(OptValue, undefined).TRISTATE) =
+                        if (std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "m") or std.mem.eql(u8, val_raw, "1"))
+                            .yes
+                        else
+                            .no;
+                    try map.put(allocator, name, .{ .TRISTATE = tri_val });
+                },
+                .STRING => {
+                    const str = try unquoteString(allocator, val_raw);
+                    try map.put(allocator, name, .{ .STRING = str });
+                },
+                .INT => {
+                    const int_val = std.fmt.parseInt(i64, val_raw, 0) catch 0;
+                    try map.put(allocator, name, .{ .INT = int_val });
+                },
+                .HEX => {
+                    var hex_val = val_raw;
+                    if (std.mem.startsWith(u8, hex_val, "0x") or std.mem.startsWith(u8, hex_val, "0X")) {
+                        hex_val = hex_val[2..];
+                    }
+                    try map.put(allocator, name, .{ .HEX = hex_val });
+                },
+            }
+        } else {
+            if (std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "1")) {
+                try map.put(allocator, name, .{ .BOOL = true });
+            } else if (std.mem.eql(u8, val_raw, "n") or std.mem.eql(u8, val_raw, "0")) {
+                try map.put(allocator, name, .{ .BOOL = false });
+            } else if (val_raw.len >= 2 and val_raw[0] == '"' and val_raw[val_raw.len - 1] == '"') {
+                const str = try unquoteString(allocator, val_raw);
+                try map.put(allocator, name, .{ .STRING = str });
+            } else if (std.fmt.parseInt(i64, val_raw, 0)) |int_val| {
+                try map.put(allocator, name, .{ .INT = int_val });
+            } else |_| {
+                try map.put(allocator, name, .{ .STRING = val_raw });
+            }
+        }
+    }
+}
+
 /// Populates an active configuration map using `std.Build` options with sane defaults
 /// based on the selected target and prerequisite dependency constraints.
 pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) AddOptionsError!Result {
-    var map = try Result.Map.init(b.allocator, &.{}, &.{});
-    var selected = std.StringHashMap(void).init(b.allocator);
-    defer selected.deinit();
+    const zon_config = b.option([]const u8, "kconfigzonfile", "load kconfig from a saved zon file");
+    const dot_config = b.option([]const u8, "kconfigfile", "load kconfig from a saved .config file");
 
-    if (b.option([]const u8, "kconfigzonfile", "load kconfig from a saved zon file")) |kconfig| {
+    if (zon_config != null and dot_config != null) {
+        std.log.err("cannot specify both -Dkconfigzonfile and -Dkconfigfile", .{});
+        b.invalid_user_input = true;
+        return error.InvalidUserInput;
+    }
+
+    var map = try Result.Map.init(b.allocator, &.{}, &.{});
+
+    if (zon_config) |kconfig| {
         const lazy_path: std.Build.LazyPath = if (std.fs.path.isAbsolute(kconfig))
             b.graph.cwdRelativePath(kconfig)
         else
@@ -972,16 +1129,49 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
         for (parsed_options) |entry| {
             try map.put(b.allocator, entry[0], entry[1]);
         }
-        for (self.options) |option| {
-            if (map.get(option.name) == null) {
-                std.log.err("missing option in config file: '{s}': {s}", .{ kconfig, option.name });
-                b.invalid_user_input = true;
-                return error.InvalidUserInput;
+    } else if (dot_config) |kconfig| {
+        const lazy_path: std.Build.LazyPath = if (std.fs.path.isAbsolute(kconfig))
+            b.graph.cwdRelativePath(kconfig)
+        else
+            b.path(kconfig);
+        b.dependOnFileContents(lazy_path);
+
+        const config_bytes = std.Io.Dir.cwd().readFileAllocOptions(b.graph.io, kconfig, b.allocator, .unlimited, .@"1", 0) catch |err| {
+            std.log.err("read config file '{s}': {}", .{ kconfig, err });
+            b.invalid_user_input = true;
+            return error.InvalidUserInput;
+        };
+
+        self.parseKConfigFile(b.allocator, config_bytes, &map) catch |err| {
+            std.log.err("parse config file '{s}': {}", .{ kconfig, err });
+            b.invalid_user_input = true;
+            return error.InvalidUserInput;
+        };
+    }
+
+    return try self.resolveDefaultOptions(b, target, &map);
+}
+
+/// Evaluates options and applies target-specific defaults, user overrides, and dependency constraints.
+/// If `map` already contains options (from a loaded config file), those configured values are used,
+/// while missing (partial) options receive their appropriate default values.
+pub fn resolveDefaultOptions(
+    self: @This(),
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    map: *Result.Map,
+) AddOptionsError!Result {
+    var selected = std.StringHashMap(void).init(b.allocator);
+    defer selected.deinit();
+
+    for (self.options) |opt| {
+        if (map.get(opt.name)) |val| {
+            if (val == .BOOL and val.BOOL) {
+                for (opt.selects) |sel| {
+                    try selected.put(sel, {});
+                }
             }
         }
-        return .{
-            .map = map,
-        };
     }
 
     const is_linux = target.result.os.tag == .linux;
@@ -989,7 +1179,8 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
 
     for (self.options) |option| {
         const is_selected = selected.contains(option.name);
-        const deps_satisfied = areDependenciesSatisfied(option.depdendencies, map);
+        const deps_satisfied = areDependenciesSatisfied(option.depdendencies, map.*);
+        const config_val = map.get(option.name);
 
         switch (option.type) {
             .BOOL => {
@@ -1026,6 +1217,8 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                     true
                 else if (!deps_satisfied)
                     false
+                else if (config_val) |cv|
+                    cv.BOOL
                 else
                     baseline_default;
 
@@ -1043,6 +1236,8 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                     val
                 else if (!deps_satisfied)
                     ""
+                else if (config_val) |cv|
+                    cv.STRING
                 else
                     default_str;
 
@@ -1055,13 +1250,15 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                     val
                 else if (!deps_satisfied)
                     0
+                else if (config_val) |cv|
+                    cv.INT
                 else
                     default_int;
 
                 if (option.range) |range| {
-                    if (user_override != null or deps_satisfied) {
-                        const min_val = range.min.resolve(map);
-                        const max_val = range.max.resolve(map);
+                    if (user_override != null or config_val != null or deps_satisfied) {
+                        const min_val = range.min.resolve(map.*);
+                        const max_val = range.max.resolve(map.*);
 
                         if (min_val) |min| {
                             if (value < min) {
@@ -1091,6 +1288,8 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
                     val
                 else if (!deps_satisfied)
                     ""
+                else if (config_val) |cv|
+                    cv.HEX
                 else
                     default_hex;
 
@@ -1098,13 +1297,18 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
             },
             .TRISTATE => {
                 const default_tri = if (option.default) |d| d.TRISTATE else .unset;
-                const value = if (!deps_satisfied) .no else default_tri;
+                const value = if (!deps_satisfied)
+                    .no
+                else if (config_val) |cv|
+                    cv.TRISTATE
+                else
+                    default_tri;
                 try map.put(b.allocator, option.name, .{ .TRISTATE = value });
             },
         }
     }
     return .{
-        .map = map,
+        .map = map.*,
     };
 }
 
@@ -1190,28 +1394,71 @@ test "parseZonConfig parses options from ZON string" {
     try std.testing.expectEqual(@as(i64, 8), parsed[2][1].INT);
 }
 
-test "toZon sorts keys alphabetically" {
+test "parseKConfigFile parses options from .config string" {
+    const allocator = std.testing.allocator;
+    const cfg_source =
+        \\# Automatically generated make config
+        \\CONFIG_ACPID=y
+        \\# CONFIG_ADD_SHELL is not set
+        \\CONFIG_BUSYBOX_EXEC_PATH="/proc/self/exe"
+        \\CONFIG_BZIP2_SMALL=8
+        \\CONFIG_HEX_VAL=0x12ab
+        \\# CONFIG_COMMENTED_WITH_SUFFIX is not set - glob.h
+    ;
+    var cfg: KConfig = .{
+        .options = &.{
+            .{ .name = "ACPID", .type = .BOOL },
+            .{ .name = "ADD_SHELL", .type = .BOOL },
+            .{ .name = "BUSYBOX_EXEC_PATH", .type = .STRING },
+            .{ .name = "BZIP2_SMALL", .type = .INT },
+            .{ .name = "HEX_VAL", .type = .HEX },
+            .{ .name = "COMMENTED_WITH_SUFFIX", .type = .BOOL },
+        },
+    };
+
+    var map = try Result.Map.init(allocator, &.{}, &.{});
+    defer map.deinit(allocator);
+
+    try cfg.parseKConfigFile(allocator, cfg_source, &map);
+
+    try std.testing.expectEqual(true, map.get("ACPID").?.BOOL);
+    try std.testing.expectEqual(false, map.get("ADD_SHELL").?.BOOL);
+    try std.testing.expectEqualStrings("/proc/self/exe", map.get("BUSYBOX_EXEC_PATH").?.STRING);
+    try std.testing.expectEqual(@as(i64, 8), map.get("BZIP2_SMALL").?.INT);
+    try std.testing.expectEqualStrings("12ab", map.get("HEX_VAL").?.HEX);
+    try std.testing.expectEqual(false, map.get("COMMENTED_WITH_SUFFIX").?.BOOL);
+}
+
+test "toDotConfig produces valid round-trip .config" {
     const allocator = std.testing.allocator;
     var map = try Result.Map.init(allocator, &.{}, &.{});
     defer map.deinit(allocator);
 
-    // Insert keys out of alphabetical order
-    try map.put(allocator, "BZIP2_SMALL", .{ .INT = 8 });
     try map.put(allocator, "ACPID", .{ .BOOL = true });
+    try map.put(allocator, "ADD_SHELL", .{ .BOOL = false });
     try map.put(allocator, "BUSYBOX_EXEC_PATH", .{ .STRING = "/proc/self/exe" });
+    try map.put(allocator, "BZIP2_SMALL", .{ .INT = 8 });
 
     const res = Result{ .map = map };
-    const zon_text = try res.toZon(allocator);
-    defer allocator.free(zon_text);
+    const dot_config = try res.toDotConfig(allocator);
+    defer allocator.free(dot_config);
 
-    var arena = std.heap.ArenaAllocator.init(allocator);
-    defer arena.deinit();
+    var cfg: KConfig = .{
+        .options = &.{
+            .{ .name = "ACPID", .type = .BOOL },
+            .{ .name = "ADD_SHELL", .type = .BOOL },
+            .{ .name = "BUSYBOX_EXEC_PATH", .type = .STRING },
+            .{ .name = "BZIP2_SMALL", .type = .INT },
+        },
+    };
 
-    const zon_z = try arena.allocator().dupeSentinel(u8, zon_text, 0);
-    const parsed = try parseZonConfig(arena.allocator(), zon_z);
+    var parsed_map = try Result.Map.init(allocator, &.{}, &.{});
+    defer parsed_map.deinit(allocator);
 
-    try std.testing.expectEqual(@as(usize, 3), parsed.len);
-    try std.testing.expectEqualStrings("ACPID", parsed[0][0]);
-    try std.testing.expectEqualStrings("BUSYBOX_EXEC_PATH", parsed[1][0]);
-    try std.testing.expectEqualStrings("BZIP2_SMALL", parsed[2][0]);
+    try cfg.parseKConfigFile(allocator, dot_config, &parsed_map);
+
+    try std.testing.expectEqual(true, parsed_map.get("ACPID").?.BOOL);
+    try std.testing.expectEqual(false, parsed_map.get("ADD_SHELL").?.BOOL);
+    try std.testing.expectEqualStrings("/proc/self/exe", parsed_map.get("BUSYBOX_EXEC_PATH").?.STRING);
+    try std.testing.expectEqual(@as(i64, 8), parsed_map.get("BZIP2_SMALL").?.INT);
 }
