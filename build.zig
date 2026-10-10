@@ -86,8 +86,8 @@ pub fn build(b: *Build) !void {
     apptables.root_module.addIncludePath(b.path("src/generated/include"));
     apptables.root_module.addIncludePath(h_include);
     const apptables_run = b.addRunArtifact(apptables);
-    const applet_tables = apptables_run.addOutputFileArg("include/applet_tables.h");
-    const num_applets = apptables_run.addOutputFileArg("include/NUM_APPLETS.h");
+    const applet_tables = apptables_run.addOutputFileArg("applet_tables/include/applet_tables.h");
+    const num_applets = apptables_run.addOutputFileArg("num_applets/include/NUM_APPLETS.h");
 
     headers.dependOn(&b.addInstallHeaderFile(
         applet_tables,
@@ -159,6 +159,7 @@ pub fn build(b: *Build) !void {
     libbbmod.addIncludePath(b.path("src/generated/include"));
     libbbmod.addIncludePath(h_include);
     libbbmod.addIncludePath(num_applets.dirname());
+    libbbmod.addIncludePath(applet_tables.dirname());
     libbbmod.addIncludePath(usage_compressed_h.dirname());
     libbbmod.addIncludePath(busybox_dep.path(""));
     libbbmod.addIncludePath(busybox_dep.path("include"));
@@ -175,8 +176,10 @@ pub fn build(b: *Build) !void {
     });
     b.installArtifact(exe);
 
-    busybox.addIncludePath(num_applets.dirname());
+    libbbmod.addIncludePath(b.path("src/generated/include"));
     busybox.addIncludePath(h_include);
+    busybox.addIncludePath(num_applets.dirname());
+    busybox.addIncludePath(applet_tables.dirname());
     busybox.addIncludePath(usage_compressed_h.dirname());
     busybox.addIncludePath(busybox_dep.path(""));
     busybox.addIncludePath(busybox_dep.path("include"));
