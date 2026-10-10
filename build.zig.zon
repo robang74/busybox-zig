@@ -6,14 +6,16 @@
         .busybox = .{
             .url = "git+https://github.com/vda-linux/busybox_mirror?ref=1_38_0#fc71374dfccd46448c62947269a35f1420d7ee28",
             .hash = "N-V-__8AAFlHowDMH4RbL80-0HO2wjJq59vsFiu1ivY7nsGt",
-        },
-        .translate_c = .{
-            .url = "git+https://codeberg.org/ziglang/translate-c?ref=2.0.0#0da7a16c3235b935b82421646076e0657cda21f6",
-            .hash = "translate_c-2.0.0-Q_BUWltOBwA0229IE8wwSxxGzOxyRso3hvcb1nN8oJX_",
+            .lazy = true,
         },
         .@"busybox-w32" = .{
             .url = "git+https://github.com/rmyorston/busybox-w32#9b50a1e69b67d87a708051cef576b89a6a20a993",
             .hash = "N-V-__8AAKuUvQAJRZ4yAonL7QEKC6-fA7gfQpmVOLHBR8yE",
+            .lazy = true,
+        },
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c?ref=2.0.0#0da7a16c3235b935b82421646076e0657cda21f6",
+            .hash = "translate_c-2.0.0-Q_BUWltOBwA0229IE8wwSxxGzOxyRso3hvcb1nN8oJX_",
         },
     },
     .paths = .{

@@ -23,7 +23,15 @@ pub fn build(b: *Build) !void {
     const optimize = b.standardOptimizeOption(.{});
     const fmtcheck = b.option(bool, "fmtcheck", "error on non conforming formatting") orelse false;
 
-    const busybox_dep = b.dependency("busybox-w32", .{});
+    const busybox_dep = if (target.result.os.tag == .windows)
+        b.lazyDependency("busybox-w32", .{}) orelse {
+            return;
+        }
+    else
+        b.lazyDependency("busybox", .{}) orelse {
+            return;
+        };
+
     const translate_c_dep = b.dependency("translate_c", .{});
 
     addUpdateSrc(b, optimize, busybox_dep);
