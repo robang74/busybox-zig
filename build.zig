@@ -49,21 +49,21 @@ pub fn build(b: *Build) !void {
     make_autoconf_run.addPrefixedFileArg("--config=", config_file);
     const autoconf_h = make_autoconf_run.addPrefixedOutputFileArg(
         "--output=",
-        "include/autoconf.h",
+        "autoconf.h",
     );
     headers.dependOn(&b.addInstallHeaderFile(autoconf_h, "autoconf.h").step);
 
-    const autoconf_include = autoconf_h.dirname();
 
     const h_wf = b.addWriteFiles();
-    const h_include = h_wf.getDirectory().path(b, "include");
-    // _ = h_wf.addCopyFile(busybox_dep.path("include/libbb.h"), "include/zig_busybox/libbb.h");
+    _ = h_wf.addCopyFile(autoconf_h, "include/autoconf.h");
     const common_bufsiz_h = h_wf.add("include/common_bufsiz.h",
         \\enum { COMMON_BUFSIZE = 1024 };
         \\extern char bb_common_bufsiz1[];
         \\#define setup_common_bufsiz() ((void)0)
         \\
     );
+    const h_include = h_wf.getDirectory().path(b, "include");
+
     headers.dependOn(&b.addInstallHeaderFile(common_bufsiz_h, "common_bufsiz.h").step);
     headers.dependOn(&b.addInstallDirectory(.{
         .source_dir = b.path("src/generated/include"),
@@ -84,9 +84,7 @@ pub fn build(b: *Build) !void {
     });
 
     apptables.root_module.addIncludePath(b.path("src/generated/include"));
-    // apptables.root_module.addIncludePath(b.path("include"));
     apptables.root_module.addIncludePath(h_include);
-    apptables.root_module.addIncludePath(autoconf_include);
     const apptables_run = b.addRunArtifact(apptables);
     const applet_tables = apptables_run.addOutputFileArg("include/applet_tables.h");
     const num_applets = apptables_run.addOutputFileArg("include/NUM_APPLETS.h");
@@ -118,7 +116,6 @@ pub fn build(b: *Build) !void {
 
     usage_data_translator.addIncludePath(b.path("src/generated/include"));
     usage_data_translator.addIncludePath(h_include);
-    usage_data_translator.addIncludePath(autoconf_include);
     usage_data_translator.addIncludePath(busybox_dep.path("include"));
     usage_data_translator.addIncludePath(busybox_dep.path("archival"));
     usage_data_translator.addIncludePath(busybox_dep.path(""));
@@ -160,8 +157,6 @@ pub fn build(b: *Build) !void {
     });
 
     libbbmod.addIncludePath(b.path("src/generated/include"));
-    // libbbmod.addIncludePath(b.path("include"));
-    libbbmod.addIncludePath(autoconf_include);
     libbbmod.addIncludePath(h_include);
     libbbmod.addIncludePath(num_applets.dirname());
     libbbmod.addIncludePath(usage_compressed_h.dirname());
@@ -183,7 +178,6 @@ pub fn build(b: *Build) !void {
     // busybox.addIncludePath(b.path("include"));
     busybox.addIncludePath(num_applets.dirname());
     busybox.addIncludePath(h_include);
-    busybox.addIncludePath(autoconf_include);
     busybox.addIncludePath(usage_compressed_h.dirname());
     busybox.addIncludePath(busybox_dep.path(""));
     busybox.addIncludePath(busybox_dep.path("include"));
