@@ -12,6 +12,7 @@
 
 const std = @import("std");
 const Build = std.Build;
+const LazyPath = Build.LazyPath;
 const KConfig = @import("src/KConfig.zig");
 const config: KConfig = @import("src/generated/KConfig.zon");
 const Translator = @import("translate_c").Translator;
@@ -120,6 +121,12 @@ pub fn build(b: *Build) !void {
     usage_data_translator.addIncludePath(autoconf_include);
     usage_data_translator.addIncludePath(busybox_dep.path("include"));
     usage_data_translator.addIncludePath(busybox_dep.path("archival"));
+    usage_data_translator.addIncludePath(busybox_dep.path(""));
+    const usage_data_mod = usage_data_translator.mod;
+    usage_data_mod.addCSourceFile(.{
+        .file = b.path("src/bzlib_compress.c"),
+        .flags = &.{"-fno-sanitize=undefined"},
+    });
 
     // Generate usage_compressed.h at runtime on host using make_usage_compressed.zig
     const make_usage_compressed_mod = b.createModule(.{
@@ -129,18 +136,9 @@ pub fn build(b: *Build) !void {
         .link_libc = true,
         .imports = &.{.{
             .name = "usage_data",
-            .module = usage_data_translator.mod,
+            .module = usage_data_mod,
         }},
     });
-    make_usage_compressed_mod.addCSourceFile(.{
-        .file = b.path("src/bzlib_compress.c"),
-        .flags = &.{"-fno-sanitize=undefined"},
-    });
-    make_usage_compressed_mod.addIncludePath(h_include);
-    make_usage_compressed_mod.addIncludePath(autoconf_include);
-    make_usage_compressed_mod.addIncludePath(busybox_dep.path("include"));
-    make_usage_compressed_mod.addIncludePath(busybox_dep.path("archival"));
-    make_usage_compressed_mod.addIncludePath(busybox_dep.path(""));
 
     const make_usage_compressed_exe = b.addExecutable(.{
         .name = "make_usage_compressed",
@@ -449,8 +447,8 @@ const debug_flags: []const []const u8 = &.{
 };
 
 pub const TemplateFileContents = struct {
-    /// Replaces keys in a file like configheader, but accepts lazypaths to files as arguments.
-    pub fn run(b: *Build, src: Build.LazyPath, basename: []const u8, args: anytype) Build.LazyPath {
+    /// Replaces keys in a file, accepts known values and lazypaths to files as arguments.
+    pub fn run(b: *Build, src: LazyPath, basename: []const u8, args: anytype) LazyPath {
         const exe = b.addExecutable(.{
             .name = "template_file_contents",
             .root_module = b.createModule(.{
@@ -477,7 +475,7 @@ pub const TemplateFileContents = struct {
             } else {
                 run_exe.addArg(b.fmt("--bytes={s}=", .{field}));
             }
-        } else if (V == Build.LazyPath) {
+        } else if (V == LazyPath) {
             run_exe.addPrefixedFileArg(b.fmt("--file={s}=", .{field}), value);
         } else if (Vinfo == .pointer and
             (@typeInfo(Vinfo.pointer.child) == .array or Vinfo.pointer.size == .slice))
