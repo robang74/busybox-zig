@@ -5,9 +5,9 @@
 //! Features:
 //! - Iterative runtime generation of `autoconf_inner.h` using `make_autoconf_h` to eliminate
 //!   compile-time branch quota exhaustion (`@setEvalBranchQuota`).
-//! - Source file resolution powered by `bb_config.cfiles`, automatically tracking C/assembly
-//!   sources based on active KConfig conditions.
-//! - Default-empty initialization support: `src/generated/KConfig.zon` can be initialized to `.{}` and
+//! - Source file resolution powered by `KConfig.cfiles`, automatically tracking C/assembly
+//!   sources based on active KConfig configurations.
+//! - Default-empty initialization support: `KConfig` can be initialized to `.{}` and
 //!   regenerated using `zig build update-src`.
 
 const std = @import("std");
@@ -175,7 +175,6 @@ pub fn build(b: *Build) !void {
     });
     b.installArtifact(exe);
 
-    // busybox.addIncludePath(b.path("include"));
     busybox.addIncludePath(num_applets.dirname());
     busybox.addIncludePath(h_include);
     busybox.addIncludePath(usage_compressed_h.dirname());
