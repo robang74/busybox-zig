@@ -271,8 +271,11 @@ pub fn build(b: *Build) !void {
             try libbb_flags.append(b.allocator, "-fno-sanitize=undefined");
         }
     }
-    if (optimize == .debug)
-        try libbb_flags.appendSlice(b.allocator, debug_flags);
+    if (target.result.os.tag != .windows) {
+        if (optimize == .debug)
+            try libbb_flags.appendSlice(b.allocator, debug_flags);
+    }
+
     const ifplugd_val: u1 = if (config_result.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
     const mdev_val: u1 = if (config_result.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
     const uevent_val: u1 = if (config_result.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
