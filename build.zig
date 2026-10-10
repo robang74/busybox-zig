@@ -53,7 +53,6 @@ pub fn build(b: *Build) !void {
     );
     headers.dependOn(&b.addInstallHeaderFile(autoconf_h, "autoconf.h").step);
 
-
     const h_wf = b.addWriteFiles();
     _ = h_wf.addCopyFile(autoconf_h, "include/autoconf.h");
     const common_bufsiz_h = h_wf.add("include/common_bufsiz.h",
