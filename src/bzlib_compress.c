@@ -11,12 +11,10 @@
 #include "archival/libarchive/bz/huffman.c"
 #include "libbb/crc32.c"
 
-void busybox_bzCompressInit(bz_stream *strm, int blockSize100k)
-{
-	BZ2_bzCompressInit(strm, blockSize100k);
+void busybox_bzCompressInit(bz_stream *strm, int blockSize100k) {
+  BZ2_bzCompressInit(strm, blockSize100k);
 }
 
-int busybox_bzCompress(bz_stream *strm, int action)
-{
-	return BZ2_bzCompress(strm, action);
+int busybox_bzCompress(bz_stream *strm, int action) {
+  return BZ2_bzCompress(strm, action);
 }

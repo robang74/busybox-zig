@@ -1199,11 +1199,9 @@ pub fn resolveDefaultOptions(
                 {
                     const is_x86 = target.result.cpu.arch.isX86();
                     baseline_default = is_x86;
-                } else if (std.mem.eql(u8, option.name, "BUILD_LIBBUSYBOX") or
-                    std.mem.eql(u8, option.name, "FEATURE_INDIVIDUAL") or
+                } else if (std.mem.eql(u8, option.name, "FEATURE_INDIVIDUAL") or
                     std.mem.eql(u8, option.name, "FEATURE_SHARED_BUSYBOX") or
                     std.mem.eql(u8, option.name, "FEATURE_LIBBUSYBOX_STATIC") or
-                    std.mem.eql(u8, option.name, "FEATURE_SH_EMBEDDED_SCRIPTS") or
                     std.mem.eql(u8, option.name, "SELINUX") or
                     std.mem.eql(u8, option.name, "TC") or
                     std.mem.eql(u8, option.name, "FEATURE_NSLOOKUP_BIG"))

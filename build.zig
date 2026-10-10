@@ -35,6 +35,7 @@ pub fn build(b: *Build) !void {
     const config_text = try config_result.toZon(b.allocator);
     const config_wf = b.addWriteFiles();
     const config_file = config_wf.add("Config.zon", config_text);
+    const config_include = b.path("src/generated/include");
 
     // Generate autoconf_inner.h iteratively at runtime to avoid heavy comptime loops
     const make_autoconf_h = b.addExecutable(.{
@@ -65,10 +66,48 @@ pub fn build(b: *Build) !void {
 
     headers.dependOn(&b.addInstallHeaderFile(common_bufsiz_h, "common_bufsiz.h").step);
     headers.dependOn(&b.addInstallDirectory(.{
-        .source_dir = b.path("src/generated/include"),
+        .source_dir = config_include,
         .install_dir = .header,
         .install_subdir = "",
     }).step);
+
+    // Generate embedded_scripts.h at runtime on host using make_embedded_scripts_h.zig
+    const make_embedded_scripts_mod = b.createModule(.{
+        .root_source_file = b.path("src/make_embedded_scripts_h.zig"),
+        .target = b.graph.host,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    make_embedded_scripts_mod.addIncludePath(h_include);
+    make_embedded_scripts_mod.addIncludePath(config_include);
+    make_embedded_scripts_mod.addIncludePath(busybox_dep.path("include"));
+    make_embedded_scripts_mod.addIncludePath(busybox_dep.path("archival"));
+    make_embedded_scripts_mod.addIncludePath(busybox_dep.path(""));
+    make_embedded_scripts_mod.addCSourceFile(.{
+        .file = b.path("src/bzlib_compress.c"),
+        .flags = &.{"-fno-sanitize=undefined"},
+    });
+
+    const make_embedded_scripts_exe = b.addExecutable(.{
+        .name = "make_embedded_scripts_h",
+        .root_module = make_embedded_scripts_mod,
+    });
+    const make_embedded_scripts_run = b.addRunArtifact(make_embedded_scripts_exe);
+    const embedded_scripts_h = make_embedded_scripts_run.addPrefixedOutputFileArg(
+        "--output=",
+        "embedded_scripts.h",
+    );
+    make_embedded_scripts_run.addPrefixedFileArg("--config=", config_file);
+    make_embedded_scripts_run.addPrefixedFileArg(
+        "--applets-h=",
+        config_include.path(b, "applets.h"),
+    );
+    make_embedded_scripts_run.addDirectoryArg2(
+        busybox_dep.path("applets_sh"),
+        .{ .prefix = "--applets-sh=" },
+    );
+
+    headers.dependOn(&b.addInstallHeaderFile(embedded_scripts_h, "embedded_scripts.h").step);
 
     const apptables = b.addExecutable(.{
         .name = "applet_tables",
@@ -82,7 +121,7 @@ pub fn build(b: *Build) !void {
         .file = busybox_dep.path("applets/applet_tables.c"),
     });
 
-    apptables.root_module.addIncludePath(b.path("src/generated/include"));
+    apptables.root_module.addIncludePath(config_include);
     apptables.root_module.addIncludePath(h_include);
     const apptables_run = b.addRunArtifact(apptables);
     const applet_tables = apptables_run.addOutputFileArg("applet_tables/include/applet_tables.h");
@@ -113,7 +152,7 @@ pub fn build(b: *Build) !void {
         .func_bodies = true,
     });
 
-    usage_data_c.addIncludePath(b.path("src/generated/include"));
+    usage_data_c.addIncludePath(config_include);
     usage_data_c.addIncludePath(h_include);
     usage_data_c.addIncludePath(busybox_dep.path("include"));
     usage_data_c.addIncludePath(busybox_dep.path("archival"));
@@ -155,11 +194,12 @@ pub fn build(b: *Build) !void {
         .link_libc = true,
     });
 
-    libbbmod.addIncludePath(b.path("src/generated/include"));
+    libbbmod.addIncludePath(config_include);
     libbbmod.addIncludePath(h_include);
     libbbmod.addIncludePath(num_applets.dirname());
     libbbmod.addIncludePath(applet_tables.dirname());
     libbbmod.addIncludePath(usage_compressed_h.dirname());
+    libbbmod.addIncludePath(embedded_scripts_h.dirname());
     libbbmod.addIncludePath(busybox_dep.path(""));
     libbbmod.addIncludePath(busybox_dep.path("include"));
     libbbmod.addIncludePath(busybox_dep.path("libbb"));
@@ -175,11 +215,12 @@ pub fn build(b: *Build) !void {
     });
     b.installArtifact(exe);
 
-    libbbmod.addIncludePath(b.path("src/generated/include"));
+    busybox.addIncludePath(config_include);
     busybox.addIncludePath(h_include);
     busybox.addIncludePath(num_applets.dirname());
     busybox.addIncludePath(applet_tables.dirname());
     busybox.addIncludePath(usage_compressed_h.dirname());
+    busybox.addIncludePath(embedded_scripts_h.dirname());
     busybox.addIncludePath(busybox_dep.path(""));
     busybox.addIncludePath(busybox_dep.path("include"));
     busybox.addIncludePath(busybox_dep.path("libbb"));
@@ -290,6 +331,12 @@ pub fn build(b: *Build) !void {
     });
     test_step.dependOn(&b.addRunArtifact(make_usage_compressed_tests).step);
 
+    const make_embedded_scripts_tests = b.addTest(.{
+        .name = "test-make_embedded_scripts_h",
+        .root_module = make_embedded_scripts_mod,
+    });
+    test_step.dependOn(&b.addRunArtifact(make_embedded_scripts_tests).step);
+
     const testsuite_runner_exe = b.addExecutable(.{
         .name = "testsuite_runner",
         .root_module = b.createModule(.{
@@ -380,8 +427,6 @@ fn addUpdateSrc(b: *std.Build, optimize: std.lang.OptimizeMode, busybox_dep: *st
 
     const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
     const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
-    const kconfig_in = gen_build_files.addPrefixedOutputFileArg("--output-config-in=", "Config.in");
-    update_src_step.addCopyFileToSource(kconfig_in, "src/generated/Config.in");
     const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
     update_src_step.addCopyFileToSource(kconfig_zon, "src/generated/KConfig.zon");
 
