@@ -58,11 +58,10 @@ pub fn main(init: std.process.Init) !void {
         }
     }
 
-    if (applets_h_path == null or usage_h_path == null or kconfig_in_path == null or kconfig_zon_path == null or input_base == null) {
+    if (applets_h_path == null or usage_h_path == null or kconfig_zon_path == null or input_base == null) {
         try std.Io.File.stdout().writeStreamingAll(io, usage);
         if (applets_h_path == null) std.log.err("missing required option: --output-applets-h=<path>", .{});
         if (usage_h_path == null) std.log.err("missing required option: --output-usage-h=<path>", .{});
-        if (kconfig_in_path == null) std.log.err("missing required option: --output-config-in=<path>", .{});
         if (kconfig_zon_path == null) std.log.err("missing required option: --output-kconfig-zon=<path>", .{});
         if (input_base == null) std.log.err("missing required option: --base-dir=<path>", .{});
         std.process.exit(1);
@@ -80,11 +79,17 @@ pub fn main(init: std.process.Init) !void {
     var usage_h_w = usage_h_fd.writer(io, &usage_h_buf);
     const usage_h = &usage_h_w.interface;
 
-    const kconfig_in_fd = try cwd.createFile(io, kconfig_in_path.?, .{});
-    defer kconfig_in_fd.close(io);
     var kconfig_in_buf: [4096]u8 = undefined;
-    var kconfig_in_w = kconfig_in_fd.writer(io, &kconfig_in_buf);
-    const kconfig_in = &kconfig_in_w.interface;
+    var kconfig_in_fd: ?std.Io.File = null;
+    defer if (kconfig_in_fd) |in_fd| in_fd.close(io);
+    var kconfig_in_w: ?std.Io.File.Writer = null;
+    var kconfig_in: ?*std.Io.Writer = null;
+
+    if (kconfig_in_path) |in_path| {
+        kconfig_in_fd = try cwd.createFile(io, in_path, .{});
+        kconfig_in_w = kconfig_in_fd.?.writer(io, &kconfig_in_buf);
+        kconfig_in = &kconfig_in_w.?.interface;
+    }
 
     const kconfig_zon_fd = try cwd.createFile(io, kconfig_zon_path.?, .{});
     defer kconfig_zon_fd.close(io);
@@ -103,8 +108,10 @@ pub fn main(init: std.process.Init) !void {
 
     {
         const inf = try basedir.readFileAlloc(io, "Config.in", arena, .unlimited);
-        try kconfig_in.print("\n# file: {s} \n", .{"Config.in"});
-        try kconfig_in.writeAll(inf);
+        if (kconfig_in) |in_w| {
+            try in_w.print("\n# file: {s} \n", .{"Config.in"});
+            try in_w.writeAll(inf);
+        }
         try config.feedstr(inf);
     }
 
@@ -151,13 +158,19 @@ pub fn main(init: std.process.Init) !void {
                 else => return err,
             };
 
-            try kconfig_in.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, "Config.src" });
+            if (kconfig_in) |in_w| {
+                try in_w.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, "Config.src" });
+            }
             if (std.mem.find(u8, inf, "\nINSERT\n")) |pos| {
-                try kconfig_in.print("{s}", .{inf[0 .. pos + 1]});
+                if (kconfig_in) |in_w| {
+                    try in_w.print("{s}", .{inf[0 .. pos + 1]});
+                }
                 try config.feedstr(inf[0 .. pos + 1]);
                 config_suffix = inf[pos + "\nINSERT\n".len ..];
             } else {
-                try kconfig_in.writeAll(inf);
+                if (kconfig_in) |in_w| {
+                    try in_w.writeAll(inf);
+                }
                 try config.feedstr(inf);
             }
             break :cf_src;
@@ -214,11 +227,16 @@ pub fn main(init: std.process.Init) !void {
                 }
                 if (std.mem.startsWith(u8, line, "//config:")) {
                     if (first_config_line_in_file) {
-                        try kconfig_in.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, c_file_name });
+                        if (kconfig_in) |in_w| {
+                            try in_w.print("\n# file: {s}/{s} \n", .{ input_dir_stripped, c_file_name });
+                        }
                         first_config_line_in_file = false;
                     }
                     const config_line = line["//config:".len..];
-                    try kconfig_in.print("{s}\n", .{config_line});
+
+                    if (kconfig_in) |in_w| {
+                        try in_w.print("{s}\n", .{config_line});
+                    }
                     try config.feedstr(config_line);
                 }
             }
@@ -228,7 +246,9 @@ pub fn main(init: std.process.Init) !void {
         }
 
         if (config_suffix) |suffix| {
-            try kconfig_in.print("{s}", .{suffix});
+            if (kconfig_in) |in_w| {
+                try in_w.print("{s}", .{suffix});
+            }
             try config.feedstr(suffix);
         }
     }
@@ -250,7 +270,10 @@ pub fn main(init: std.process.Init) !void {
 
     try applets_h.flush();
     try usage_h.flush();
-    try kconfig_in.flush();
+
+    if (kconfig_in) |in_w| {
+        try in_w.flush();
+    }
     try kconfig_zon.flush();
 }
 
