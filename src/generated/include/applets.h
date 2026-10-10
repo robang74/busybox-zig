@@ -155,7 +155,17 @@ IF_LOADKMAP(APPLET_NOEXEC(loadkmap, loadkmap, BB_DIR_SBIN, BB_SUID_DROP, loadkma
 /* console-tools/openvt.c */
 IF_OPENVT(APPLET(openvt, BB_DIR_USR_BIN, BB_SUID_DROP))
 /* console-tools/reset.c */
+IF_PLATFORM_MINGW32(
+/* console-tools/reset.c */
+IF_RESET(APPLET_NOFORK(reset, reset, BB_DIR_USR_BIN, BB_SUID_DROP, reset))
+/* console-tools/reset.c */
+)
+/* console-tools/reset.c */
+IF_PLATFORM_POSIX(
+/* console-tools/reset.c */
 IF_RESET(APPLET_NOEXEC(reset, reset, BB_DIR_USR_BIN, BB_SUID_DROP, reset))
+/* console-tools/reset.c */
+)
 /* console-tools/resize.c */
 IF_RESIZE(APPLET_NOEXEC(resize, resize, BB_DIR_USR_BIN, BB_SUID_DROP, resize))
 /* console-tools/setconsole.c */
@@ -228,6 +238,8 @@ IF_GROUPS(APPLET_NOEXEC(groups, id, BB_DIR_USR_BIN, BB_SUID_DROP, groups))
 IF_ID(    APPLET_NOEXEC(id,     id, BB_DIR_USR_BIN, BB_SUID_DROP, id    ))
 /* coreutils/install.c */
 IF_INSTALL(APPLET(install, BB_DIR_USR_BIN, BB_SUID_DROP))
+/* coreutils/join.c */
+IF_JOIN(APPLET_NOEXEC(join, join, BB_DIR_USR_BIN, BB_SUID_DROP, join))
 /* coreutils/link.c */
 IF_LINK(APPLET_NOFORK(link, link, BB_DIR_BIN, BB_SUID_DROP, link))
 /* coreutils/ln.c */
@@ -369,7 +381,17 @@ IF_RUN_PARTS(APPLET_ODDNAME(run-parts, run_parts, BB_DIR_BIN, BB_SUID_DROP, run_
 /* debianutils/start_stop_daemon.c */
 IF_START_STOP_DAEMON(APPLET_ODDNAME(start-stop-daemon, start_stop_daemon, BB_DIR_SBIN, BB_SUID_DROP, start_stop_daemon))
 /* debianutils/which.c */
+IF_PLATFORM_MINGW32(
+/* debianutils/which.c */
+IF_WHICH(APPLET_NOEXEC(which, which, BB_DIR_USR_BIN, BB_SUID_DROP, which))
+/* debianutils/which.c */
+)
+/* debianutils/which.c */
+IF_PLATFORM_POSIX(
+/* debianutils/which.c */
 IF_WHICH(APPLET_NOFORK(which, which, BB_DIR_USR_BIN, BB_SUID_DROP, which))
+/* debianutils/which.c */
+)
 /* e2fsprogs/chattr.c */
 IF_CHATTR(APPLET_NOEXEC(chattr, chattr, BB_DIR_BIN, BB_SUID_DROP, chattr))
 /* e2fsprogs/fsck.c */
@@ -456,6 +478,8 @@ IF_PASSWD(APPLET(passwd, BB_DIR_USR_BIN, BB_SUID_REQUIRE))
 IF_SU(APPLET(su, BB_DIR_BIN, BB_SUID_REQUIRE))
 /* loginutils/sulogin.c */
 IF_SULOGIN(APPLET_NOEXEC(sulogin, sulogin, BB_DIR_SBIN, BB_SUID_DROP, sulogin))
+/* loginutils/suw32.c */
+IF_SUW32(APPLET_ODDNAME(su, suw32, BB_DIR_BIN, BB_SUID_DROP, suw32))
 /* loginutils/vlock.c */
 /* Needs to be run by root or be suid root - needs to change uid and gid: */
 /* loginutils/vlock.c */
@@ -492,6 +516,12 @@ IF_CRONTAB(APPLET(crontab, BB_DIR_USR_BIN, BB_SUID_REQUIRE))
 IF_DEVFSD(APPLET(devfsd, BB_DIR_SBIN, BB_SUID_DROP))
 /* miscutils/devmem.c */
 IF_DEVMEM(APPLET(devmem, BB_DIR_SBIN, BB_SUID_DROP))
+/* miscutils/drop.c */
+IF_DROP(APPLET(drop, BB_DIR_USR_BIN, BB_SUID_DROP))
+/* miscutils/drop.c */
+IF_CDROP(APPLET_ODDNAME(cdrop, drop, BB_DIR_USR_BIN, BB_SUID_DROP, cdrop))
+/* miscutils/drop.c */
+IF_PDROP(APPLET_ODDNAME(pdrop, drop, BB_DIR_USR_BIN, BB_SUID_DROP, pdrop))
 /* miscutils/fbsplash.c */
 IF_FBSPLASH(APPLET(fbsplash, BB_DIR_SBIN, BB_SUID_DROP))
 /* miscutils/flash_eraseall.c */
@@ -518,12 +548,20 @@ IF_I2CDUMP(APPLET(i2cdump, BB_DIR_USR_SBIN, BB_SUID_DROP))
 IF_I2CDETECT(APPLET(i2cdetect, BB_DIR_USR_SBIN, BB_SUID_DROP))
 /* miscutils/i2c_tools.c */
 IF_I2CTRANSFER(APPLET(i2ctransfer, BB_DIR_USR_SBIN, BB_SUID_DROP))
+/* miscutils/iconv.c */
+IF_ICONV(APPLET(iconv, BB_DIR_USR_BIN, BB_SUID_DROP))
 /* miscutils/inotifyd.c */
 IF_INOTIFYD(APPLET(inotifyd, BB_DIR_SBIN, BB_SUID_DROP))
+/* miscutils/jn.c */
+IF_JN(APPLET_NOEXEC(jn, jn, BB_DIR_USR_BIN, BB_SUID_DROP, jn))
 /* miscutils/less.c */
 IF_LESS(APPLET(less, BB_DIR_USR_BIN, BB_SUID_DROP))
 /* miscutils/lsscsi.c */
 IF_LSSCSI(APPLET_NOEXEC(lsscsi, lsscsi, BB_DIR_USR_BIN, BB_SUID_DROP, lsscsi))
+/* miscutils/make.c */
+IF_MAKE(APPLET(make, BB_DIR_USR_BIN, BB_SUID_DROP))
+/* miscutils/make.c */
+IF_PDPMAKE(APPLET_ODDNAME(pdpmake, make, BB_DIR_USR_BIN, BB_SUID_DROP, make))
 /* miscutils/makedevs.c */
 IF_MAKEDEVS(APPLET_NOEXEC(makedevs, makedevs, BB_DIR_SBIN, BB_SUID_DROP, makedevs))
 /* miscutils/man.c */
@@ -833,6 +871,12 @@ IF_ASH(APPLET(ash, BB_DIR_BIN, BB_SUID_DROP))
 /* shell/ash.c */
 IF_SH_IS_ASH(  APPLET_ODDNAME(sh,   ash, BB_DIR_BIN, BB_SUID_DROP, ash))
 /* shell/ash.c */
+IF_PLATFORM_MINGW32(
+/* shell/ash.c */
+IF_SH_IS_ASH(  APPLET_ODDNAME(lash, ash, BB_DIR_BIN, BB_SUID_DROP, ash))
+/* shell/ash.c */
+)
+/* shell/ash.c */
 IF_BASH_IS_ASH(APPLET_ODDNAME(bash, ash, BB_DIR_BIN, BB_SUID_DROP, ash))
 /* shell/cttyhack.c */
 IF_CTTYHACK(APPLET_NOEXEC(cttyhack, cttyhack, BB_DIR_BIN, BB_SUID_DROP, cttyhack))
@@ -870,6 +914,8 @@ IF_EJECT(APPLET(eject, BB_DIR_USR_BIN, BB_SUID_DROP))
 IF_FALLOCATE(APPLET(fallocate, BB_DIR_USR_BIN, BB_SUID_DROP))
 /* util-linux/fatattr.c */
 IF_FATATTR(APPLET_NOEXEC(fatattr, fatattr, BB_DIR_BIN, BB_SUID_DROP, fatattr))
+/* util-linux/fatlabel.c */
+IF_FATLABEL(APPLET(fatlabel, BB_DIR_SBIN, BB_SUID_DROP))
 /* util-linux/fbset.c */
 IF_FBSET(APPLET(fbset, BB_DIR_USR_SBIN, BB_SUID_DROP))
 /* util-linux/fdformat.c */
@@ -972,6 +1018,8 @@ IF_LINUX64(APPLET_NOEXEC(linux64, setarch, BB_DIR_BIN, BB_SUID_DROP, linux64))
 IF_SETPRIV(APPLET(setpriv, BB_DIR_BIN, BB_SUID_DROP))
 /* util-linux/setsid.c */
 IF_SETSID(APPLET(setsid, BB_DIR_USR_BIN, BB_SUID_DROP))
+/* util-linux/swaplabel.c */
+IF_SWAPLABEL(APPLET(swaplabel, BB_DIR_SBIN, BB_SUID_DROP))
 /* util-linux/swaponoff.c */
 IF_SWAPON( APPLET_ODDNAME(swapon,  swap_on_off, BB_DIR_SBIN, BB_SUID_DROP, swapon))
 /* util-linux/swaponoff.c */

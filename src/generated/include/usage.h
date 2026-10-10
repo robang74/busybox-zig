@@ -221,31 +221,31 @@
 	) \
 
 #define dpkg_trivial_usage \
-       "[-ilCPru] [-F OPT] PACKAGE" \
+       IF_LONG_OPTS("-i|P|r|--unpack|--configure [--force-OPT]")IF_NOT_LONG_OPTS("-i|P|r|u|C [-F OPT]")" PACKAGE | -l [PATTERN]" \
 
 #define dpkg_full_usage "\n\n" \
-       "Install, remove and manage Debian packages\n" \
+       "Manage Debian packages\n" \
 	IF_LONG_OPTS( \
-     "\n	-i,--install	Install the package" \
-     "\n	-l,--list	List of installed packages" \
-     "\n	--configure	Configure an unpackaged package" \
-     "\n	-P,--purge	Purge all files of a package" \
-     "\n	-r,--remove	Remove all but the configuration files for a package" \
-     "\n	--unpack	Unpack a package, but don't configure it" \
+     "\n	-i,--install	Install PACKAGE.deb" \
+     "\n	-P,--purge	Purge all files of PACKAGE" \
+     "\n	-r,--remove	Remove all but configuration files of PACKAGE" \
+     "\n	--unpack	Unpack PACKAGE.deb relative to /, don't configure" \
+     "\n	--configure	Configure unpacked PACKAGE" \
      "\n	--force-depends	Ignore dependency problems" \
      "\n	--force-confnew	Overwrite existing config files when installing" \
      "\n	--force-confold	Keep old config files when installing" \
+     "\n	-l,--list	List installed packages" \
 	) \
 	IF_NOT_LONG_OPTS( \
-     "\n	-i		Install the package" \
-     "\n	-l		List of installed packages" \
-     "\n	-C		Configure an unpackaged package" \
-     "\n	-P		Purge all files of a package" \
-     "\n	-r		Remove all but the configuration files for a package" \
-     "\n	-u		Unpack a package, but don't configure it" \
+     "\n	-i		Install PACKAGE.deb" \
+     "\n	-P		Purge all files of PACKAGE" \
+     "\n	-r		Remove all but configuration files of PACKAGE" \
+     "\n	-u		Unpack PACKAGE.deb relative to /, don't configure" \
+     "\n	-C		Configure unpacked PACKAGE" \
      "\n	-F depends	Ignore dependency problems" \
      "\n	-F confnew	Overwrite existing config files when installing" \
      "\n	-F confold	Keep old config files when installing" \
+     "\n	-l		List installed packages" \
 	) \
 
 #define dpkg_deb_trivial_usage \
@@ -845,7 +845,12 @@
        "[if=FILE] [of=FILE] [" IF_FEATURE_DD_IBS_OBS("ibs=N obs=N/") "bs=N] [count=N] [skip=N] [seek=N]" \
 	IF_FEATURE_DD_IBS_OBS("\n" \
        "	[conv=notrunc|noerror|sync|fsync]\n" \
+	IF_NOT_PLATFORM_MINGW32( \
        "	[iflag=skip_bytes|count_bytes|fullblock|direct] [oflag=seek_bytes|append|direct]" \
+	) \
+	IF_PLATFORM_MINGW32( \
+       "	[iflag=skip_bytes|count_bytes|fullblock] [oflag=seek_bytes|append]" \
+	) \
 	) \
 
 #define dd_full_usage "\n\n" \
@@ -871,8 +876,10 @@
      "\n	iflag=skip_bytes	skip=N is in bytes" \
      "\n	iflag=count_bytes	count=N is in bytes" \
      "\n	oflag=seek_bytes	seek=N is in bytes" \
+	IF_NOT_PLATFORM_MINGW32( \
      "\n	iflag=direct	O_DIRECT input" \
      "\n	oflag=direct	O_DIRECT output" \
+	) \
      "\n	iflag=fullblock	Read full blocks" \
      "\n	oflag=append	Open output in append mode" \
 	) \
@@ -894,7 +901,9 @@
 	"[-Pk" \
 	IF_FEATURE_HUMAN_READABLE("mh") \
 	"T" \
-	IF_FEATURE_DF_FANCY("ai] [-B SIZE") \
+	IF_FEATURE_DF_FANCY("a" \
+	IF_PLATFORM_POSIX("i") \
+	"] [-B SIZE") \
 	"] [-t TYPE] [FILESYSTEM]..." \
 
 #define df_full_usage "\n\n" \
@@ -909,8 +918,13 @@
      "\n	-t TYPE	Print only mounts of this type" \
 	IF_FEATURE_DF_FANCY( \
      "\n	-a	Show all filesystems" \
+	IF_PLATFORM_POSIX( \
      "\n	-i	Inodes" \
+	) \
      "\n	-B SIZE	Blocksize" \
+	) \
+	IF_PLATFORM_MINGW32( \
+     "\n	-w	Show Windows volumes" \
 	) \
 
  \
@@ -1191,6 +1205,21 @@
      "\n	-Z	Set security context" \
 	) \
 
+#define join_trivial_usage \
+       "[-a 1|2 | -v 1|2] [-e STR] [-o LIST] [-t SEP_CHAR] [-1 NUM] [-2 NUM] FILE1 FILE2" \
+
+#define join_full_usage "\n\n" \
+       "Join FILE1 and FILE2, writing to stdout\n" \
+     "\n	-a 1|2	Also write unpaired lines from FILE1/2" \
+     "\n	-v 1|2	Only write unpaired lines from FILE1/2" \
+     "\n	-e STR	Replace empty fields with STR" \
+     "\n	-o LIST	Write the fields in LIST" \
+     "\n	-t CHAR	Use a different field separator" \
+     "\n	-1 NUM	Join on field NUM from FILE1" \
+     "\n	-2 NUM	Join on field NUM from FILE2" \
+     "\n" \
+     "\nLIST is a space or comma separated list of 1/2.FIELD or 0 (the join field)" \
+
 #define link_trivial_usage \
        "FILE LINK" \
 
@@ -1231,6 +1260,7 @@
 
 #define ls_trivial_usage \
 	"[-1AaCxd" \
+	IF_PLATFORM_MINGW32("g") \
 	IF_FEATURE_LS_FOLLOWLINKS("LH") \
 	IF_FEATURE_LS_RECURSIVE("R") \
 	IF_FEATURE_LS_FILETYPES("Fp") "lins" \
@@ -1243,8 +1273,12 @@
 #define ls_full_usage "\n\n" \
        "List directory contents\n" \
      "\n	-1	One column output" \
-     "\n	-a	Include names starting with ." \
+     "\n	-a	Include names starting with ." IF_PLATFORM_MINGW32(" and hidden files") \
      "\n	-A	Like -a, but exclude . and .." \
+	IF_PLATFORM_MINGW32( \
+     "\n	-aa,-AA	Like -a,-A but omit hidden system files" \
+     "\n	-C	List by columns" \
+	) \
      "\n	-x	List by lines" \
      "\n	-d	List directory names, not contents" \
 	IF_FEATURE_LS_FOLLOWLINKS( \
@@ -1259,6 +1293,9 @@
      "\n	-F	Append indicator (one of */=@|) to names" \
 	) \
      "\n	-l	Long format" \
+	IF_PLATFORM_MINGW32( \
+     "\n	-g	Long format without group column" \
+	) \
      "\n	-i	List inode numbers" \
      "\n	-n	List numeric UIDs and GIDs instead of names" \
      "\n	-s	List allocated blocks" \
@@ -1682,7 +1719,12 @@
 
 #define sort_trivial_usage \
        "[-nru" \
+	IF_NOT_PLATFORM_MINGW32( \
 	IF_FEATURE_SORT_BIG("ghMcszbdfiokt] [-o FILE] [-k START[.OFS][OPTS][,END[.OFS][OPTS]] [-t CHAR") \
+	) \
+	IF_PLATFORM_MINGW32( \
+	IF_FEATURE_SORT_BIG("ghMVcszbdfiokt] [-o FILE] [-k START[.OFS][OPTS][,END[.OFS][OPTS]] [-t CHAR") \
+	) \
        "] [FILE]..." \
 
 #define sort_full_usage "\n\n" \
@@ -1808,15 +1850,30 @@
 	) \
 
 #define stty_trivial_usage \
+     IF_NOT_PLATFORM_MINGW32( \
        "[-a|g] [-F DEVICE] [SETTING]..." \
+     ) \
+     IF_PLATFORM_MINGW32( \
+       "[-a] [SETTING]..." \
+     ) \
 
 #define stty_full_usage "\n\n" \
+     IF_NOT_PLATFORM_MINGW32( \
        "Without arguments, prints baud rate, line discipline,\n" \
        "and deviations from stty sane\n" \
      "\n	-F DEVICE	Open device instead of stdin" \
+     ) \
+     IF_PLATFORM_MINGW32( \
+       "Without arguments, prints deviations from stty sane\n" \
+     ) \
      "\n	-a		Print all current settings in human-readable form" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\n	-g		Print in stty-readable form" \
      "\n	[SETTING]	See manpage" \
+     ) \
+     IF_PLATFORM_MINGW32( \
+     "\n	[SETTING]	[-]echo [-]cooked [-]raw sane size" \
+     ) \
 
 #define sum_trivial_usage \
        "[-rs] [FILE]..." \
@@ -1919,6 +1976,7 @@
 #define timeout_full_usage "\n\n" \
        "Run PROG. Send SIG to it if it is not gone in SECS seconds.\n" \
        "Default SIG: TERM." \
+       IF_PLATFORM_MINGW32("\n") \
        "If it still exists in KILL_SECS seconds, send KILL.\n" \
 
 #define touch_trivial_usage \
@@ -2177,9 +2235,12 @@
 #define yes_full_usage "\n\n" \
        "Repeatedly print a line with STRING, or 'y'" \
 
-#define pipe_progress_trivial_usage NOUSAGE_STR \
+#define pipe_progress_trivial_usage IF_PLATFORM_POSIX(NOUSAGE_STR) \
+	IF_PLATFORM_MINGW32("") \
 
 #define pipe_progress_full_usage "" \
+	IF_PLATFORM_MINGW32("\n\n") \
+	IF_PLATFORM_MINGW32("Display a dot to indicate pipe activity") \
 
 #define run_parts_trivial_usage \
        "[-a ARG]... [-u UMASK] " \
@@ -2265,13 +2326,26 @@
        "/bin/login\n" \
 
 #define chattr_trivial_usage \
+     IF_NOT_PLATFORM_MINGW32( \
        "[-R] [-v VERSION] [-p PROJID] [-+=AacDdijsStTu] FILE..." \
+     ) \
+     IF_PLATFORM_MINGW32( \
+       "[-R] [-+rhsatn] FILE..." \
+     ) \
 
 #define chattr_full_usage "\n\n" \
+     IF_NOT_PLATFORM_MINGW32( \
        "Change ext2 file attributes\n" \
+     ) \
+     IF_PLATFORM_MINGW32( \
+       "Change file attributes\n" \
+     ) \
      "\n	-R	Recurse" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\n	-v NUM	Set version/generation number" \
      "\n	-p NUM	Set project number" \
+     ) \
+     IF_NOT_PLATFORM_MINGW32( \
      "\nModifiers:" \
      "\n	-,+,=	Remove/add/set attributes" \
      "\nAttributes:" \
@@ -2295,6 +2369,16 @@
      "\n	t	Don't tail-merge with other files" \
      "\n	u	Allow undelete" \
      "\n	V	Verity" \
+     ) \
+     IF_PLATFORM_MINGW32( \
+     "\n	-,+	Remove/add attributes" \
+     "\n	r	Read only" \
+     "\n	h	Hidden" \
+     "\n	s	System" \
+     "\n	a	Archive" \
+     "\n	t	Temporary" \
+     "\n	n	Not indexed" \
+     ) \
 
 #define fsck_trivial_usage \
        "[-ANPRTV] [-t FSTYPE] [FS_OPTS] [BLOCKDEV]..." \
@@ -2310,16 +2394,46 @@
      "\n	-t TYPE	List of filesystem types to check" \
 
 #define lsattr_trivial_usage \
+     IF_NOT_PLATFORM_MINGW32( \
        "[-Radlpv] [FILE]..." \
+     ) \
+     IF_PLATFORM_MINGW32( \
+       "[-Radl] [FILE]..." \
+     ) \
 
 #define lsattr_full_usage "\n\n" \
+     IF_NOT_PLATFORM_MINGW32( \
        "List ext2 file attributes\n" \
+     ) \
+     IF_PLATFORM_MINGW32( \
+       "List file attributes\n" \
+     ) \
      "\n	-R	Recurse" \
      "\n	-a	Include names starting with ." \
      "\n	-d	List directory names, not contents" \
      "\n	-l	List long flag names" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\n	-p	List project ID" \
      "\n	-v	List version/generation number" \
+     ) \
+     IF_PLATFORM_MINGW32( \
+     "\n\nAttributes:\n" \
+     "\n	m	Mount point" \
+     "\n	j	Junction" \
+     "\n	l	Symbolic link" \
+     "\n	A	App exec link" \
+     "\n	R	Unidentified reparse point" \
+     "\n	o	Offline" \
+     "\n	e	Encrypted" \
+     "\n	c	Compressed" \
+     "\n	S	Sparse" \
+     "\n	r	Read only" \
+     "\n	h	Hidden" \
+     "\n	s	System" \
+     "\n	a	Archive" \
+     "\n	t	Temporary" \
+     "\n	n	Not indexed" \
+     ) \
 
 #define tune2fs_trivial_usage \
        "[-c MAX_MOUNT_COUNT] " \
@@ -2375,6 +2489,9 @@
      "\n	-t	Expand tabs to spaces in output" \
      "\n	-U	Output LINES lines of context" \
      "\n	-w	Ignore all whitespace" \
+	IF_PLATFORM_MINGW32(IF_FEATURE_DIFF_LONG_OPTIONS( \
+     "\n	--binary  Treat input as binary, not text" \
+	)) \
 
 #define ed_trivial_usage "[-p PROMPT] [-s] [FILE]" \
 
@@ -2410,6 +2527,9 @@
      "\n		Optionally back files up, appending SFX" \
      "\n	-n	Suppress automatic printing of pattern space" \
      "\n	-r,-E	Use extended regex syntax" \
+     IF_PLATFORM_MINGW32( \
+     "\n	-b 	Keep CR/LF (Windows-only)" \
+     ) \
      "\n" \
      "\nIf no -e or -f, the first non-option argument is the sed command string." \
      "\nRemaining arguments are input files (stdin if none)." \
@@ -2421,10 +2541,13 @@
        "bar\n" \
 
 #define vi_trivial_usage \
-       IF_FEATURE_VI_COLON("[-c CMD] ")IF_FEATURE_VI_READONLY("[-R] ")"[-H] [FILE]..." \
+       IF_FEATURE_VI_FILE_FORMAT("[-b] ")IF_FEATURE_VI_COLON("[-c CMD] ")IF_FEATURE_VI_READONLY("[-R] ")"[-H] [FILE]..." \
 
 #define vi_full_usage "\n\n" \
        "Edit FILE\n" \
+	IF_FEATURE_VI_FILE_FORMAT( \
+     "\n	-b	Edit file in binary mode" \
+	) \
 	IF_FEATURE_VI_COLON( \
      "\n	-c CMD	Initial command to run ($EXINIT and ~/.exrc also available)" \
 	) \
@@ -2580,10 +2703,10 @@
      "\n	-c	Show only count of matching lines" \
      "\n	-o	Show only the matching part of line" \
      "\n	-q	Quiet. Return 0 if PATTERN is found, 1 otherwise" \
-     "\n	-v	Select non-matching lines" \
      "\n	-s	Suppress open and read errors" \
      "\n	-r	Recurse" \
      "\n	-R	Recurse and dereference symlinks" \
+     "\n	-v	Select non-matching lines" \
      "\n	-i	Ignore case" \
      "\n	-w	Match whole words only" \
      "\n	-x	Match whole lines only" \
@@ -2630,7 +2753,9 @@
 	IF_FEATURE_XARGS_SUPPORT_ARGS_FILE( \
      "\n	-a FILE	Read from FILE instead of stdin" \
 	) \
+	IF_NOT_PLATFORM_MINGW32( \
      "\n	-o	Reopen stdin as /dev/tty" \
+	) \
      "\n	-r	Don't run command if input is empty" \
      "\n	-t	Print the command on stderr before execution" \
 	IF_FEATURE_XARGS_SUPPORT_CONFIRMATION( \
@@ -2999,6 +3124,19 @@
      "\n	-p	Start a login shell" \
      "\n	-t SEC	Timeout" \
 
+#define suw32_trivial_usage \
+       "[-tW] [-N|-s SHELL] [root]\n" \
+       "or:    su [-tW] [-N|-s SHELL] -c CMD_STRING [[--] root [ARG0 [ARG...]]]\n" \
+       "or:    su [-tW] [-N|-s SHELL] [--] root [arbitrary sh arguments]" \
+
+#define suw32_full_usage "\n\n" \
+       "Run shell with elevated privileges\n" \
+     "\n    -c CMD    Command to pass to 'sh -c'" \
+     "\n    -s SHELL  Use specified shell" \
+     "\n    -N        Don't close console when shell exits" \
+     "\n    -t        Test mode, no elevation, implies -W" \
+     "\n    -W        Wait for shell exit code" \
+
 #define vlock_trivial_usage \
        "[-a]" \
 
@@ -3215,15 +3353,23 @@
      "\n	-y LINE	Starting line" \
 
 #define crond_trivial_usage \
-       "[-fbS] [-l N] " IF_FEATURE_CROND_D("[-d N] ") "[-L LOGFILE] [-c DIR]" \
+       "[-fb" IF_NOT_PLATFORM_MINGW32("S") "] [-l N] " IF_FEATURE_CROND_D("[-d N] ") "[-L LOGFILE] [-c DIR]" \
 
 #define crond_full_usage "\n\n" \
        "	-f	Foreground" \
      "\n	-b	Background (default)" \
+	IF_NOT_PLATFORM_MINGW32( \
      "\n	-S	Log to syslog (default)" \
      "\n	-l N	Set log level. Most verbose 0, default 8" \
 	IF_FEATURE_CROND_D( \
      "\n	-d N	Set log level, log to stderr" \
+	) \
+	) \
+	IF_PLATFORM_MINGW32( \
+     "\n	-l N	Set log level. Most verbose 0, default 8" \
+	IF_FEATURE_CROND_D( \
+     "\n	-d N	Set log level, log to stderr (default)" \
+	) \
 	) \
      "\n	-L FILE	Log to FILE" \
      "\n	-c DIR	Cron dir. Default:"CONFIG_FEATURE_CROND_DIR"/crontabs" \
@@ -3262,6 +3408,27 @@
      "\n	ADDRESS	Address to act upon" \
      "\n	WIDTH	Width (8/16/...)" \
      "\n	VALUE	Data to be written" \
+
+#define drop_trivial_usage \
+	"[COMMAND [ARG...] | [-s SHELL] -c CMD_STRING [ARG...]]" \
+
+#define drop_full_usage "\n\n" \
+	"Drop elevated privileges and run a command. If no command\n" \
+	"is provided run a shell (by default, the BusyBox shell).\n" \
+
+#define cdrop_trivial_usage \
+	"[COMMAND [ARG...] | -c CMD_STRING [ARG...]]" \
+
+#define cdrop_full_usage "\n\n" \
+	"Drop elevated privileges and run a command. If no command\n" \
+	"is provided run cmd.exe.\n" \
+
+#define pdrop_trivial_usage \
+	"[COMMAND [ARG...] | -c CMD_STRING [ARG...]]" \
+
+#define pdrop_full_usage "\n\n" \
+	"Drop elevated privileges and run a command. If no command\n" \
+	"is provided run PowerShell.\n" \
 
 #define fbsplash_trivial_usage \
        "-s IMGFILE [-c] [-d DEV] [-i INIFILE] [-f CMD]" \
@@ -3456,6 +3623,17 @@
      "\n	-a	Force access to non-regular addresses" \
      "\n	-y	Disable interactive mode" \
 
+#define iconv_trivial_usage \
+       "[-lc] [-o outfile] [-f from-enc] [-t to-enc] [FILE]..." \
+
+#define iconv_full_usage "\n\n" \
+       "Convert text between character encodings\n" \
+     "\n    -l  List all known character encodings" \
+     "\n    -c  Silently discard characters that cannot be converted" \
+     "\n    -o  Use outfile for output" \
+     "\n    -f  Use from-enc for input characters" \
+     "\n    -t  Use to-enc for output characters" \
+
 #define inotifyd_trivial_usage \
 	"PROG FILE1[:MASK]..." \
 
@@ -3465,8 +3643,11 @@
      "\nPROG ACTUAL_EVENTS FILEn [SUBFILE] is run." \
      "\nIf PROG is -, events are sent to stdout." \
      "\nEvents:" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\n	a	File is accessed" \
+     ) \
      "\n	c	File is modified" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\n	e	Metadata changed" \
      "\n	w	Writable file is closed" \
      "\n	0	Unwritable file is closed" \
@@ -3475,8 +3656,11 @@
      "\n	M	File is moved" \
      "\n	u	Backing fs is unmounted" \
      "\n	o	Event queue overflowed" \
+     ) \
      "\n	x	File can't be watched anymore" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\nIf watching a directory:" \
+     ) \
      "\n	y	Subfile is moved into dir" \
      "\n	m	Subfile is moved out of dir" \
      "\n	n	Subfile is created" \
@@ -3484,6 +3668,12 @@
      "\n" \
      "\ninotifyd waits for PROG to exit." \
      "\nWhen x event happens for all FILEs, inotifyd exits." \
+
+#define jn_trivial_usage \
+       "DIR JUNC" \
+
+#define jn_full_usage "\n\n" \
+       "Create directory junction JUNC to DIR" \
 
 #define less_trivial_usage \
        "[-EF" IF_FEATURE_LESS_REGEXP("I")IF_FEATURE_LESS_FLAGS("Mm") \
@@ -3512,6 +3702,45 @@
 #define lsscsi_trivial_usage NOUSAGE_STR \
 
 #define lsscsi_full_usage "" \
+
+#define make_trivial_usage \
+	IF_FEATURE_MAKE_POSIX( \
+       "[--posix] [-C DIR] [-f FILE] [-j NUM] [-x PRAG] [-eiknpqrsSt] [MACRO[:[:[:]]]=VAL]... [TARGET]..." \
+	) \
+	IF_NOT_FEATURE_MAKE_POSIX( \
+       "[-C DIR] [-f FILE] [-j NUM] [-eiknpqrsSt] [MACRO[:[:[:]]]=VAL]... [TARGET]..." \
+	) \
+
+#define make_full_usage "\n\n" \
+       "Maintain files based on their dependencies\n" \
+	IF_FEATURE_MAKE_POSIX( \
+     "\n    --posix  Enforce POSIX mode" \
+	) \
+     "\n    -C DIR   Change to DIR" \
+     "\n    -f FILE  Makefile" \
+     "\n    -j NUM   Jobs to run in parallel (not implemented)" \
+	IF_FEATURE_MAKE_POSIX( \
+     "\n    -x PRAG  Make POSIX mode less strict" \
+	) \
+     "\n    -e       Environment variables override macros in makefiles" \
+     "\n    -i       Ignore exit status" \
+     "\n    -k       Continue on error" \
+     "\n    -n       Dry run" \
+     "\n    -p       Print macros and targets" \
+     "\n    -q       Query target; exit status 1 if not up to date" \
+     "\n    -r       Don't use built-in rules" \
+     "\n    -s       Make silently" \
+     "\n    -S       Stop on error" \
+     "\n    -t       Touch files instead of making them" \
+	IF_FEATURE_MAKE_POSIX( \
+     "\n\nThis build supports: non-POSIX extensions, POSIX 2024, POSIX 2017" \
+	) \
+	IF_FEATURE_MAKE_POSIX_2017( \
+     "\nIn strict POSIX mode the 2017 standard is enforced by default" \
+	) \
+	IF_FEATURE_MAKE_POSIX_2024( \
+     "\nIn strict POSIX mode the 2024 standard is enforced by default" \
+	) \
 
 #if ENABLE_FEATURE_MAKEDEVS_LEAF \
 
@@ -3767,11 +3996,18 @@
      "\n	-n LEN		At least LEN characters form a string (default 4)" \
 
 #define time_trivial_usage \
+     IF_NOT_PLATFORM_MINGW32( \
        "[-vpa] [-o FILE] PROG ARGS" \
+     ) \
+     IF_PLATFORM_MINGW32( \
+       "[-pa] [-f FMT] [-o FILE] PROG ARGS" \
+     ) \
 
 #define time_full_usage "\n\n" \
        "Run PROG, display resource usage when it exits\n" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\n	-v	Verbose" \
+     ) \
      "\n	-p	POSIX output format" \
      "\n	-f FMT	Custom format" \
      "\n	-o FILE	Write result to FILE" \
@@ -4230,11 +4466,18 @@
 #define dnsdomainname_full_usage "" \
 
 #define httpd_trivial_usage \
+	IF_NOT_PLATFORM_MINGW32( \
        "[-ifv[v]]" \
+	) \
+	IF_PLATFORM_MINGW32( \
+       "[-fv[v]]" \
+	) \
        " [-c CONFFILE]" \
        " [-p [IP:]PORT]" \
+	IF_NOT_PLATFORM_MINGW32( \
        " [-M MAXCONN]" \
 	IF_FEATURE_HTTPD_CGI(" [-K KILLSEC]") \
+	) \
 	IF_FEATURE_HTTPD_SETUID(" [-u USER[:GRP]]") \
 	IF_FEATURE_HTTPD_BASIC_AUTH(" [-r REALM]") \
        " [-h HOME]\n" \
@@ -4242,13 +4485,17 @@
 
 #define httpd_full_usage "\n\n" \
        "Listen for incoming HTTP requests\n" \
+	IF_NOT_PLATFORM_MINGW32( \
      "\n	-i		Inetd mode" \
+	) \
      "\n	-f		Run in foreground" \
      "\n	-v[v]		Verbose" \
      "\n	-p [IP:]PORT	Bind to IP:PORT (default *:"STR(CONFIG_FEATURE_HTTPD_PORT_DEFAULT)")" \
+	IF_NOT_PLATFORM_MINGW32( \
      "\n	-M NUM		Pause if NUM connections are open (default 256)" \
 	IF_FEATURE_HTTPD_CGI( \
      "\n	-K NUM		Kill CGIs after NUM seconds") \
+	) \
 	IF_FEATURE_HTTPD_SETUID( \
      "\n	-u USER[:GRP]	Set uid/gid after binding to port") \
 	IF_FEATURE_HTTPD_BASIC_AUTH( \
@@ -4797,7 +5044,9 @@
      "\n	-i SECS		Interval" \
      "\n	-A		Ping as soon as reply is received" \
      "\n	-t TTL		Set TTL" \
+	IF_NOT_PLATFORM_MINGW32( \
      "\n	-I IFACE/IP	Source interface or IP address" \
+	) \
      "\n	-W SEC		Seconds to wait for the first response (default 10)" \
      "\n			(after all -c CNT packets are sent)" \
      "\n	-w SEC		Seconds until ping exits (default:infinite)" \
@@ -4885,7 +5134,13 @@
      "\n	-F	Disable RTS/CTS flow control" \
 
 #define ssl_client_trivial_usage \
+    IF_NOT_PLATFORM_MINGW32( \
        "[-n SNI] { -s FD [-r FD] | HOST | -e PROG ARGS }" \
+    ) \
+    IF_PLATFORM_MINGW32( \
+    IF_FEATURE_TLS_SCHANNEL("[-c] ") \
+       "[-e] -h handle [-n SNI]" \
+    ) \
 
 #define ssl_client_full_usage "" \
 
@@ -5132,12 +5387,18 @@
 
 #define wget_trivial_usage \
 	IF_FEATURE_WGET_LONG_OPTIONS( \
-       "[-cqS] [--spider] [-O FILE] [-o LOGFILE] [--header STR]\n" \
-       "	[--post-data STR | --post-file FILE] [-Y on/off]\n" \
-       "	"IF_FEATURE_WGET_OPENSSL("[--no-check-certificate] ")"[-P DIR] [-U AGENT]"IF_FEATURE_WGET_TIMEOUT(" [-T SEC]")" URL..." \
+       "[-cqS] [--spider] [-O FILE] [-o LOGFILE] [--header STR]...\n" \
+       "	[-U AGENT] [--post-data STR | --post-file FILE] [-Y on/off]\n" \
+	IF_PLATFORM_MINGW32( \
+       "	"IF_FEATURE_TLS_SCHANNEL("[--no-check-certificate] ")"[-P DIR] "IF_FEATURE_WGET_TIMEOUT(" [-T SEC]")"[-t TRIES] URL..." \
+	) \
+	IF_PLATFORM_POSIX( \
+       "	"IF_FEATURE_WGET_OPENSSL("[--no-check-certificate] ")"[-P DIR] "IF_FEATURE_WGET_TIMEOUT("[-T SEC] ")"[-t TRIES] URL..." \
+	) \
 	) \
 	IF_NOT_FEATURE_WGET_LONG_OPTIONS( \
-       "[-cqS] [-O FILE] [-o LOGFILE] [-Y on/off] [-P DIR] [-U AGENT]"IF_FEATURE_WGET_TIMEOUT(" [-T SEC]")" URL..." \
+       "[-cqS] [-O FILE] [-o LOGFILE] [-P DIR] [-U AGENT] [-Y on/off]\n" \
+       "	"IF_FEATURE_WGET_TIMEOUT("[-T SEC] ")"[-t TRIES] URL..." \
 	) \
 
 #define wget_full_usage "\n\n" \
@@ -5145,22 +5406,28 @@
 	IF_FEATURE_WGET_LONG_OPTIONS( \
      "\n	--spider	Only check URL existence: $? is 0 if exists" \
      "\n	--header STR	Add STR (of form 'header: value') to headers" \
+	) \
+     "\n	-U AGENT	Use AGENT for User-Agent header" \
+	IF_FEATURE_WGET_LONG_OPTIONS( \
      "\n	--post-data STR	Send STR using POST method" \
      "\n	--post-file FILE	Send FILE using POST method" \
 	IF_FEATURE_WGET_OPENSSL( \
      "\n	--no-check-certificate	Don't validate the server's certificate" \
 	) \
+	IF_FEATURE_TLS_SCHANNEL( \
+     "\n	--no-check-certificate	Don't validate the server's certificate" \
 	) \
-     "\n	-c		Continue retrieval of aborted transfer" \
+	) \
+     "\n	-c		Continue retrieval of partial download" \
      "\n	-q		Quiet" \
      "\n	-P DIR		Save to DIR (default .)" \
      "\n	-S    		Show server response" \
+     "\n	-t TRIES	Retry count (default 20)" \
 	IF_FEATURE_WGET_TIMEOUT( \
      "\n	-T SEC		Network read timeout is SEC seconds" \
 	) \
      "\n	-O FILE		Save to FILE ('-' for stdout)" \
      "\n	-o LOGFILE	Log messages to FILE" \
-     "\n	-U STR		Use STR for User-Agent header" \
      "\n	-Y on/off	Use proxy" \
 
 #define whois_trivial_usage \
@@ -5469,7 +5736,7 @@
      "\nFormat specifiers:" \
      "\n %Nc or %[cN]	CPU. N - bar size (default 10)" \
      "\n		(displays: S:system U:user N:niced D:iowait I:irq i:softirq)" \
-     "\n %[nINTERFACE]	Network INTERFACE" \
+     "\n %[nINTERFACE]	Network INTERFACE (if error counters change, prepends *)" \
      "\n %m		Allocated memory" \
      "\n %[md]		Dirty file-backed memory" \
      "\n %[mw]		Memory being written to storage" \
@@ -5487,35 +5754,53 @@
      "\n %r		Print <cr> instead of <lf> at EOL" \
 
 #define pgrep_trivial_usage \
+     IF_NOT_PLATFORM_MINGW32( \
        "[-flanovx] [-s SID|-P PPID|PATTERN]" \
+     ) \
+     IF_PLATFORM_MINGW32( \
+       "[-lvx] [-P PPID|PATTERN]" \
+     ) \
 
 #define pgrep_full_usage "\n\n" \
        "Display process(es) selected by regex PATTERN\n" \
      "\n	-l	Show command name too" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\n	-a	Show command line too" \
      "\n	-f	Match against entire command line" \
      "\n	-n	Show the newest process only" \
      "\n	-o	Show the oldest process only" \
+     ) \
      "\n	-v	Negate the match" \
      "\n	-x	Match whole name (not substring)" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\n	-s	Match session ID (0 for current)" \
+     ) \
      "\n	-P	Match parent process ID" \
 
  \
 
 #define pkill_trivial_usage \
+     IF_NOT_PLATFORM_MINGW32( \
        "[-l|-SIGNAL] [-xfvnoe] [-s SID|-P PPID|PATTERN]" \
+     ) \
+     IF_PLATFORM_MINGW32( \
+       "[-l|-SIGNAL] [-xve] [-P PPID|PATTERN]" \
+     ) \
 
 #define pkill_full_usage "\n\n" \
        "Send signal to processes selected by regex PATTERN\n" \
      "\n	-l	List all signals" \
      "\n	-x	Match whole name (not substring)" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\n	-f	Match against entire command line" \
      "\n	-s SID	Match session ID (0 for current)" \
+     ) \
      "\n	-P PPID	Match parent process ID" \
      "\n	-v	Negate the match" \
+     IF_NOT_PLATFORM_MINGW32( \
      "\n	-n	Signal the newest process only" \
      "\n	-o	Signal the oldest process only" \
+     ) \
      "\n	-e	Display name and PID of the process being killed" \
 
 #if (ENABLE_FEATURE_PIDOF_SINGLE || ENABLE_FEATURE_PIDOF_OMIT) \
@@ -6268,6 +6553,12 @@
      "\n	d	Directory" \
      "\n	a	Archive" \
 
+#define fatlabel_trivial_usage \
+       "BLOCKDEV [LABEL]" \
+
+#define fatlabel_full_usage "\n\n" \
+       "Show or set FAT32 label (11 bytes at offset 0x47) on BLOCKDEV" \
+
 #define fbset_trivial_usage \
        "[OPTIONS] [MODE]" \
 
@@ -6298,14 +6589,15 @@
        "[-C CYLINDERS] [-H HEADS] [-S SECTORS] [-b SSZ] [-t PARTTYPE] DISK" \
 
 #define fdisk_full_usage "\n\n" \
-       "Change partition table\n" \
-     "\n	-u		Start and End are in sectors (instead of cylinders)" \
-     "\n	-l		Show partition table for each DISK, then exit" \
+	IF_FEATURE_FDISK_WRITABLE("Change")IF_NOT_FEATURE_FDISK_WRITABLE("Show")" partition table\n" \
+     "\n	-u		Start and End are in cylinders (instead of sectors)" \
+     "\n			Also enable rounding of sizes to cylinders" \
+     "\n	-l		Show partition table for each DISK and exit" \
 	IF_FEATURE_FDISK_BLKSIZE( \
-     "\n	-s		Show sizes in kb for each DISK, then exit" \
+     "\n	-s		Show size in kb for each DISK and exit" \
 	) \
      "\n	-b 2048		(for certain MO disks) use 2048-byte sectors" \
-     "\n	-T PARTTYPE	Force 'dos' partition if 'gpt' also present" \
+     "\n	-t PARTTYPE	Force 'dos' partition if 'gpt' also present" \
      "\n	-C CYLINDERS	Set number of cylinders/heads/sectors" \
      "\n	-H HEADS	Typically 255" \
      "\n	-S SECTORS	Typically 63" \
@@ -6468,7 +6760,12 @@
        "Hex dump FILE (or stdin)\n" \
      "\n	-g N		Bytes per group (default 2)" \
      "\n	-c N		Bytes per line (default:16, -ps:30, -i:12)" \
+     IF_PLATFORM_POSIX( \
      "\n	-ps		Show only hex bytes (no offset/spaces)" \
+     ) \
+     IF_PLATFORM_MINGW32( \
+     "\n	-ps		Show only hex bytes (-c 0: output as one line)" \
+     ) \
      "\n	-i		C include file style" \
      "\n	-l LENGTH	Show only first LENGTH bytes" \
      "\n	-s OFFSET	Skip OFFSET bytes" \
@@ -6926,6 +7223,13 @@
        "Run PROG in a new session. PROG will have no controlling terminal\n" \
        "and will not be affected by keyboard signals (^C etc).\n" \
      "\n	-c	Set controlling terminal to stdin" \
+
+#define swaplabel_trivial_usage \
+       "[-L LBL] BLOCKDEV" \
+
+#define swaplabel_full_usage "\n\n" \
+       "Show or set swap label on BLOCKDEV\n" \
+     "\n	-L LBL	Label" \
 
 #define swapon_trivial_usage \
        "[-a] [-e]" IF_FEATURE_SWAPON_DISCARD(" [-d[POL]]") IF_FEATURE_SWAPON_PRI(" [-p PRI]") " [DEVICE]" \
