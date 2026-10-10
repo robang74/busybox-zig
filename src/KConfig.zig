@@ -1255,8 +1255,8 @@ pub fn resolveDefaultOptions(
                 else
                     default_int;
 
-                if (option.range) |range| {
-                    if (user_override != null or config_val != null or deps_satisfied) {
+                if (deps_satisfied and (user_override != null or config_val != null)) {
+                    if (option.range) |range| {
                         const min_val = range.min.resolve(map.*);
                         const max_val = range.max.resolve(map.*);
 
