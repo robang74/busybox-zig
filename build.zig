@@ -14,27 +14,49 @@ const std = @import("std");
 const Build = std.Build;
 const LazyPath = Build.LazyPath;
 const KConfig = @import("src/KConfig.zig");
-const config: KConfig = @import("src/generated/KConfig.zon");
 const Translator = @import("translate_c").Translator;
 const BB_VERSION = "1.38.0";
+
+pub const KConfigInstance = struct {
+    dependencyname: []const u8,
+    path: []const u8,
+    instance: KConfig,
+    fn get(target: Build.ResolvedTarget) @This() {
+        return switch (target.result.os.tag) {
+            .windows => .{
+                .dependencyname = "busybox-w32",
+                .path = "src/generated/windows",
+                .instance = @import("src/generated/windows/KConfig.zon"),
+            },
+            else => .{
+                .dependencyname = "busybox",
+                .path = "src/generated/unix",
+                .instance = @import("src/generated/unix/KConfig.zon"),
+            },
+        };
+    }
+
+    fn dep(self: @This(), b: *Build) ?*Build.Dependency {
+        return b.lazyDependency(self.dependencyname, .{});
+    }
+};
 
 pub fn build(b: *Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const fmtcheck = b.option(bool, "fmtcheck", "error on non conforming formatting") orelse false;
 
-    const busybox_dep = if (target.result.os.tag == .windows)
-        b.lazyDependency("busybox-w32", .{}) orelse {
-            return;
-        }
-    else
-        b.lazyDependency("busybox", .{}) orelse {
-            return;
-        };
+    const config_instance = KConfigInstance.get(target);
+    const config = config_instance.instance;
+    const config_include = b.path(b.fmt("{s}/include", .{config_instance.path}));
+
+    const busybox_dep = config_instance.dep(b) orelse {
+        return;
+    };
 
     const translate_c_dep = b.dependency("translate_c", .{});
 
-    addUpdateSrc(b, optimize, busybox_dep);
+    addUpdateSrc(b, optimize, config_instance.path, busybox_dep);
 
     const headers = b.step("headers", "install generated headers");
 
@@ -43,7 +65,6 @@ pub fn build(b: *Build) !void {
     const config_text = try config_result.toZon(b.allocator);
     const config_wf = b.addWriteFiles();
     const config_file = config_wf.add("Config.zon", config_text);
-    const config_include = b.path("src/generated/include");
 
     // Generate autoconf_inner.h iteratively at runtime to avoid heavy comptime loops
     const make_autoconf_h = b.addExecutable(.{
@@ -408,7 +429,12 @@ pub fn build(b: *Build) !void {
     }
 }
 
-fn addUpdateSrc(b: *std.Build, optimize: std.lang.OptimizeMode, busybox_dep: *std.Build.Dependency) void {
+fn addUpdateSrc(
+    b: *std.Build,
+    optimize: std.lang.OptimizeMode,
+    path: []const u8,
+    busybox_dep: *std.Build.Dependency,
+) void {
     const update_src = b.step("update-src", "update generated sources from dependency");
     const update_src_step = b.addUpdateSourceFiles();
     update_src.dependOn(&update_src_step.step);
@@ -423,6 +449,11 @@ fn addUpdateSrc(b: *std.Build, optimize: std.lang.OptimizeMode, busybox_dep: *st
         }),
     });
     const gen_build_files = b.addRunArtifact(gen_build_files_exe);
+    const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
+    const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
+    // const kconfig_in = gen_build_files.addPrefixedOutputFileArg("--output-config-in=", "Config.in");
+    const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
+
     gen_build_files.addPrefixedDirectoryArg("--base-dir=", busybox_dep.path(""));
     inline for (&.{
         "applets",
@@ -459,10 +490,7 @@ fn addUpdateSrc(b: *std.Build, optimize: std.lang.OptimizeMode, busybox_dep: *st
         gen_build_files.addPrefixedDirectoryArg("--input-dir=", busybox_dep.path(bbpath));
     }
 
-    const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
-    const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
-    const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
-    update_src_step.addCopyFileToSource(kconfig_zon, "src/generated/KConfig.zon");
+    update_src_step.addCopyFileToSource(kconfig_zon, b.fmt("{s}/{s}", .{ path, "KConfig.zon" }));
 
     const applets_h = TemplateFileContents.run(
         b,
@@ -472,7 +500,7 @@ fn addUpdateSrc(b: *std.Build, optimize: std.lang.OptimizeMode, busybox_dep: *st
             .INSERT = applet_h_insert,
         },
     );
-    update_src_step.addCopyFileToSource(applets_h, "src/generated/include/applets.h");
+    update_src_step.addCopyFileToSource(applets_h, b.fmt("{s}/include/{s}", .{ path, "applets.h" }));
 
     const usage_h = TemplateFileContents.run(
         b,
@@ -482,7 +510,7 @@ fn addUpdateSrc(b: *std.Build, optimize: std.lang.OptimizeMode, busybox_dep: *st
             .INSERT = usage_h_insert,
         },
     );
-    update_src_step.addCopyFileToSource(usage_h, "src/generated/include/usage.h");
+    update_src_step.addCopyFileToSource(usage_h, b.fmt("{s}/include/{s}", .{ path, "usage.h" }));
 }
 
 const flags: []const []const u8 = &.{
