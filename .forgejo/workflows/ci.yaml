@@ -18,3 +18,4 @@ jobs:
       - run: zig build install test fmt -Dfmtcheck
       - run: zig build -Dtarget=x86-linux-musl
       - run: zig build -Dtarget=aarch64-linux-musl
+      - run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=small
