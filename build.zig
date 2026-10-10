@@ -64,6 +64,14 @@ pub fn build(b: *Build) !void {
 
     const h_wf = b.addWriteFiles();
     _ = h_wf.addCopyFile(autoconf_h, "include/autoconf.h");
+    _ = h_wf.add("include/BB_VER.h", b.fmt(
+        \\#ifndef BB_VER_H
+        \\#define BB_VER_H 1
+        \\#define BB_VER "{s}"
+        \\#endif
+        \\
+    , .{BB_VERSION}));
+
     const common_bufsiz_h = h_wf.add("include/common_bufsiz.h",
         \\enum { COMMON_BUFSIZE = 1024 };
         \\extern char bb_common_bufsiz1[];
@@ -209,6 +217,9 @@ pub fn build(b: *Build) !void {
     libbbmod.addIncludePath(usage_compressed_h.dirname());
     libbbmod.addIncludePath(embedded_scripts_h.dirname());
     libbbmod.addIncludePath(busybox_dep.path(""));
+    if (target.result.os.tag == .windows) {
+        libbbmod.addIncludePath(busybox_dep.path("win32"));
+    }
     libbbmod.addIncludePath(busybox_dep.path("include"));
     libbbmod.addIncludePath(busybox_dep.path("libbb"));
     libbbmod.addIncludePath(busybox_dep.path("libbb/yescrypt"));
