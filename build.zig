@@ -217,9 +217,6 @@ pub fn build(b: *Build) !void {
     libbbmod.addIncludePath(usage_compressed_h.dirname());
     libbbmod.addIncludePath(embedded_scripts_h.dirname());
     libbbmod.addIncludePath(busybox_dep.path(""));
-    if (target.result.os.tag == .windows) {
-        libbbmod.addIncludePath(busybox_dep.path("win32"));
-    }
     libbbmod.addIncludePath(busybox_dep.path("include"));
     libbbmod.addIncludePath(busybox_dep.path("libbb"));
     libbbmod.addIncludePath(busybox_dep.path("libbb/yescrypt"));
@@ -261,6 +258,24 @@ pub fn build(b: *Build) !void {
     try libbb_flags.append(b.allocator, b.fmt("-DENABLE_IFPLUGD={d}", .{ifplugd_val}));
     try libbb_flags.append(b.allocator, b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{mdev_val}));
     try libbb_flags.append(b.allocator, b.fmt("-DENABLE_UEVENT={d}", .{uevent_val}));
+
+    if (target.result.os.tag == .windows) {
+        libbbmod.addIncludePath(busybox_dep.path("win32"));
+        busybox.addIncludePath(busybox_dep.path("win32"));
+        libbbmod.linkSystemLibrary("ws2_32", .{});
+        for (win32_sources) |cfile| {
+            const wrap_content = b.fmt(
+                \\#include "autoconf.h"
+                \\#include "win32/{s}"
+                \\
+            , .{cfile});
+            const wrap_file = h_wf.add(b.fmt("wrap/win32/{s}", .{cfile}), wrap_content);
+            libbbmod.addCSourceFile(.{
+                .file = wrap_file,
+                .flags = libbb_flags.items,
+            });
+        }
+    }
 
     for (config.cfiles) |cfile| {
         if (cfile.isEnabled(config_result)) {
@@ -507,6 +522,38 @@ const debug_flags: []const []const u8 = &.{
     "-Wno-unterminated-string-initialization",
     "-Wno-unused-but-set-variable",
     "-Wno-unused-function",
+};
+
+const win32_sources: []const []const u8 = &.{
+    "actype.c",
+    "dirent.c",
+    "dirname.c",
+    "env.c",
+    "flock.c",
+    "fnmatch.c",
+    "fnmatch2.c",
+    "fsync.c",
+    "glob.c",
+    "inet_pton.c",
+    "ioctl.c",
+    "mingw.c",
+    "mntent.c",
+    "net.c",
+    "poll.c",
+    "popen.c",
+    "process.c",
+    "regex.c",
+    "resources/dummy.c",
+    "select.c",
+    "statfs.c",
+    "strndup.c",
+    "strptime.c",
+    "strverscmp.c",
+    "system.c",
+    "termios.c",
+    "timegm.c",
+    "uname.c",
+    "winansi.c",
 };
 
 pub const TemplateFileContents = struct {
