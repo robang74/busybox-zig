@@ -209,7 +209,11 @@ pub fn build(b: *Build) !void {
 
     for (config.cfiles) |cfile| {
         if (cfile.isEnabled(config_result)) {
-            const wrap_content = b.fmt("#include \"autoconf.h\"\n#include \"{s}\"\n", .{cfile.name});
+            const wrap_content = b.fmt(
+                \\#include "autoconf.h"
+                \\#include "{s}"
+                \\
+            , .{cfile.name});
             const wrap_file = h_wf.add(b.fmt("wrap/{s}", .{cfile.name}), wrap_content);
             if (std.mem.startsWith(u8, cfile.name, "libbb/")) {
                 libbbmod.addCSourceFile(.{
