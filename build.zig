@@ -104,7 +104,7 @@ pub fn build(b: *Build) !void {
     ).step);
 
     // Translate usage_data.h using translate-c dependency
-    const usage_data_translator = Translator.init(translate_c_dep, .{
+    const usage_data_c = Translator.init(translate_c_dep, .{
         .name = "usage_data",
         .c_source_file = b.path("src/usage_data.h"),
         .target = b.graph.host,
@@ -113,12 +113,12 @@ pub fn build(b: *Build) !void {
         .func_bodies = true,
     });
 
-    usage_data_translator.addIncludePath(b.path("src/generated/include"));
-    usage_data_translator.addIncludePath(h_include);
-    usage_data_translator.addIncludePath(busybox_dep.path("include"));
-    usage_data_translator.addIncludePath(busybox_dep.path("archival"));
-    usage_data_translator.addIncludePath(busybox_dep.path(""));
-    const usage_data_mod = usage_data_translator.mod;
+    usage_data_c.addIncludePath(b.path("src/generated/include"));
+    usage_data_c.addIncludePath(h_include);
+    usage_data_c.addIncludePath(busybox_dep.path("include"));
+    usage_data_c.addIncludePath(busybox_dep.path("archival"));
+    usage_data_c.addIncludePath(busybox_dep.path(""));
+    const usage_data_mod = usage_data_c.mod;
     usage_data_mod.addCSourceFile(.{
         .file = b.path("src/bzlib_compress.c"),
         .flags = &.{"-fno-sanitize=undefined"},
