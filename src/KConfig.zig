@@ -15,6 +15,7 @@
 
 const std = @import("std");
 const KConfig = @This();
+pub const baseline_non_windows = @import("baseline_not_windows.zon");
 
 pub const Index = u32;
 
@@ -1161,9 +1162,6 @@ pub fn resolveDefaultOptions(
     target: std.Build.ResolvedTarget,
     map: *Result.Map,
 ) AddOptionsError!Result {
-    // TODO: target specific defaults
-    _ = target;
-
     var selected = std.StringHashMap(void).init(b.allocator);
     defer selected.deinit();
 
@@ -1188,11 +1186,23 @@ pub fn resolveDefaultOptions(
 
                 // Sane defaults based on selected target and known multicall constraints
                 var baseline_default: bool = if (option.default) |d| d.BOOL else false;
-                if (std.mem.eql(u8, option.name, "SELINUX") or
+                if (std.mem.eql(u8, option.name, "PLATFORM_POSIX")) {
+                    baseline_default = target.result.os.tag != .windows;
+                } else if (std.mem.eql(u8, option.name, "PLATFORM_MINGW32")) {
+                    baseline_default = target.result.os.tag == .windows;
+                } else if (std.mem.eql(u8, option.name, "SELINUX") or
                     std.mem.eql(u8, option.name, "TC") or
                     std.mem.eql(u8, option.name, "FEATURE_NSLOOKUP_BIG"))
                 {
                     baseline_default = false;
+                }
+
+                if (target.result.os.tag == .windows) {
+                    inline for (baseline_non_windows) |win_key| {
+                        if (std.mem.eql(u8, option.name, win_key)) {
+                            baseline_default = false;
+                        }
+                    }
                 }
 
                 const value = if (user_override) |val|
