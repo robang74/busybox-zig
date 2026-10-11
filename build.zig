@@ -59,6 +59,7 @@ pub fn build(b: *Build) !void {
     addUpdateSrc(b, optimize, config_instance.path, busybox_dep);
 
     const headers = b.step("headers", "install generated headers");
+    b.getInstallStep().dependOn(headers);
 
     // Resolve active configuration map with sane defaults based on selected target and options
     const config_result = try config.addOptions(b, target);
@@ -403,7 +404,6 @@ pub fn build(b: *Build) !void {
             .optimize = optimize,
         }),
     });
-    b.installArtifact(testsuite_runner_exe);
 
     const testsuite_run = b.addRunArtifact(testsuite_runner_exe);
     const testsuite_tmp = b.addWriteFiles();

@@ -15,7 +15,24 @@ jobs:
         with:
           fetch-depth: 0
       - uses: https://codeberg.org/mlugg/setup-zig@v2
-      - run: zig build install test fmt -Dfmtcheck
-      - run: zig build -Dtarget=x86-linux-musl
-      - run: zig build -Dtarget=aarch64-linux-musl
-      - run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=small
+      - run: zig build test fmt -Dfmtcheck
+      - run: zig build -Dtarget=x86_64-linux-musl -Doptimize=small -p zig-out/x86_64-linux-musl
+      - run: zig build -Dtarget=x86-linux-musl -Doptimize=small -p zig-out/x86-linux-musl
+      - run: zig build -Dtarget=aarch64-linux-musl -Doptimize=small -p zig-out/aarch64-linux-musl
+      - run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=small -p zig-out/x86_64-windows-gnu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: busybox-x86_64-linux-musl
+          path: zig-out/x86_64-linux-musl/bin/busybox
+      - uses: actions/upload-artifact@v4
+        with:
+          name: busybox-x86-linux-musl
+          path: zig-out/x86-linux-musl/bin/busybox
+      - uses: actions/upload-artifact@v4
+        with:
+          name: busybox-aarch64-linux-musl
+          path: zig-out/aarch64-linux-musl/bin/busybox
+      - uses: actions/upload-artifact@v4
+        with:
+          name: busybox-x86_64-windows-gnu
+          path: zig-out/x86_64-windows-gnu/bin/busybox.exe
