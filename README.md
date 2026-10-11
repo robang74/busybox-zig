@@ -3,15 +3,22 @@
 A native Zig build system for [BusyBox](https://busybox.net/), completely replacing
 upstream's GNU Make and Kbuild infrastructure with native `build.zig` steps in Zig 0.17.
 
-This build code is MIT licensed, busybox itself is GPLv2 licensed.
+This build code is MIT licensed; BusyBox itself is GPLv2 licensed.
 
 ## Key Features
 
 - **No Kbuild / Make Dependency**: Compiles directly from upstream sources using Zig's C toolchain.
-- **Generated configuration `KConfig.zon`**: The KConfig options of busybox are translated into a
-  `.zon` file, that is stored in this repository. build.zig then loads it at
-  configure time to add inter-dependant options to the zig build and includes the 
-  required zig files based on the enabled features.
+- **Unix and Windows (busybox-w32) Support**: Targets both Linux/Unix and Windows natively with separate target based configurations.
+  naturally, windows has a much reduced featureset.
+- **Generated Configuration (`KConfig.zon`)**: BusyBox's KConfig options are parsed into `.zon`
+  databases (`src/generated/unix/KConfig.zon` and `src/generated/windows/KConfig.zon`),
+  providing type-safe build configuration and C source dependency tracking.
+- **Flexible Configuration Options**: Customize features via command-line `-D` flags,
+  load Kconfig `.config` / defconfig files with `-Dkconfigfile`, or load Zon configurations with `-Dkconfigzonfile`.
+- **Embedded Scripts**: Generates `embedded_scripts.h` at build time when shell embedded
+  scripts (`FEATURE_SH_EMBEDDED_SCRIPTS`) are enabled.
+- **Zero-Dependency Static Binaries**: Cross-compile standalone multicall binaries
+  for Linux (musl) and Windows (MinGW) without external toolchains.
 
 ---
 
@@ -19,7 +26,7 @@ This build code is MIT licensed, busybox itself is GPLv2 licensed.
 
 ### Prerequisites
 
-- Zig `0.17.0`
+Zig `0.17.0`
 
 ### Compile BusyBox
 
@@ -29,7 +36,7 @@ Build the static `bb` library and the `busybox` multicall binary:
 zig build
 ```
 
-The resulting binary is placed in `zig-out/bin/busybox`.
+The resulting binary is placed in `zig-out/bin/busybox` (or `zig-out/bin/busybox.exe` on Windows).
 
 Test the build:
 
@@ -38,62 +45,127 @@ Test the build:
 ./zig-out/bin/busybox echo "Hello from Zig BusyBox!"
 ```
 
+### Release & Optimization Modes
+
+Build a size-optimized release binary (`ReleaseSmall`):
+
+```bash
+zig build -Doptimize=ReleaseSmall
+```
+
+### Cross-Compilation
+
+To cross-compile for other architectures and operating systems, pass `-Dtarget`:
+
+```bash
+# 64-bit Linux (musl)
+zig build -Dtarget=x86_64-linux-musl -Doptimize=ReleaseSmall
+
+# 32-bit x86 Linux (musl)
+zig build -Dtarget=x86-linux-musl -Doptimize=ReleaseSmall
+
+# 64-bit ARM Linux (musl)
+zig build -Dtarget=aarch64-linux-musl -Doptimize=ReleaseSmall
+
+# 64-bit Windows (MinGW)
+zig build -Dtarget=x86_64-windows-gnu -Doptimize=ReleaseSmall
+```
+
+Use `-p` (`--prefix`) to direct target outputs into separate subdirectories:
+
+```bash
+zig build -Dtarget=x86_64-linux-musl -Doptimize=ReleaseSmall -p zig-out/x86_64-linux-musl
+```
+
+---
+
+## Configuration
+
+BusyBox options can be configured in three ways:
+
+### 1. Command-Line Options (`-D<OPTION>=<value>`)
+
+Individual Kconfig options can be toggled directly from the command line:
+
+```bash
+# Enable or disable specific applets and features
+zig build -DVI=true -DWGET=true -DSTATIC=true
+
+# Enable embedded scripts support in the shell
+zig build -DFEATURE_SH_EMBEDDED_SCRIPTS=true
+
+# Configure string or integer settings
+zig build -DFEATURE_COPYBUF_KB=8
+```
+
+### 2. Kconfig `.config` / Defconfig Files (`-Dkconfigfile`)
+
+Load an existing BusyBox `.config` or `defconfig` file (such as configurations from upstream BusyBox's `configs/` directory):
+
+```bash
+zig build -Dkconfigfile=path/to/TEST_rh9_defconfig
+```
+
+Partial configuration files are fully supported; any missing options are automatically populated with target-appropriate defaults.
+
+### 3. Zon Configuration Files (`-Dkconfigzonfile`)
+
+Load a `.zon` formatted configuration file:
+
+```bash
+zig build -Dkconfigzonfile=path/to/Config.zon
+```
+
+> **Note:** `-Dkconfigfile` and `-Dkconfigzonfile` are mutually exclusive.
+
+The fully resolved configuration is also exported as `Config.zon` to `zig-out/include/Config.zon`.
+
+---
+
+## Build Architecture
+
 ### Build Process
 
-Busybox uses `autoconf`, KConfig and custom `//config:`, `//usage:` and `//applet:` snippets
-in c file comments for build configuration. To replace thos with build.zig
-we run a `gen_build_files.zig` command across the busybox codebase, extracting
-the snippets and creating a `KConfig.zon` that is committed to this repository.
-When `zig build` is run, we compile `KConfig.zon` into the configurer and use
-its information to add `-D` options, generate `autoconf.h` and select the source
-files we need to include in the compilation of `libbb` and the `busybox` executable.
+BusyBox source files contain embedded `//config:`, `//usage:`, and `//applet:` metadata snippets. To replicate the Kbuild infrastructure with Zig:
 
-### Implicit `autoconf.h` inclusion
+1. A scanner tool (`src/gen_build_files.zig`) parses upstream sources, extracting Kconfig trees, applets, and usage documentation.
+2. The extracted metadata is stored in `src/generated/{unix,windows}/KConfig.zon`.
+3. `build.zig` evaluates `KConfig.zon` at configure time, applies defaults and
+   user `-D` overrides, generates `autoconf.h` and other required generated headers,
+   and resolves the active C source files (`cfiles`) to compile based on the active
+   options.
 
-the C code in busybox relies on the implicit inclusion of the generated `autoconf.h`
-by using `-include autoconf.h` in the c compiler command line.
-This only works if the header is present in the c compiler process's working
-directory, and we work around that by generating wrapper c files that look like this:
+### Implicit `autoconf.h` Inclusion
 
-```
+Upstream BusyBox C sources rely on `-include autoconf.h` to access configuration macros.
+To ensure compatibility with Zig's module caching without polluting compiler working directories,
+`build.zig` synthesizes wrapper C files:
+
+```c
 #include "autoconf.h"
 #include "<path/to/actual/c/file/inside/busybox/repo.c>"
 ```
 
-As opposed to the `-include` solution, `#include` can make use of `-I` include paths
-that can be set from a `build.zig` `LazyPath`.
+This allows `#include "autoconf.h"` to resolve across all compilation units using `-I` include paths provided by Zig `LazyPath`s.
 
-### Regenerating `src/generated/KConfig.zon` and Sources
+### Regenerating Sources and `KConfig.zon`
 
-The configuration database (`src/KConfig.zon`) is automatically derived from the upstream BusyBox repository.
+When upgrading or changing the underlying BusyBox upstream sources, regenerate the configuration database and generated headers using `update-src`:
 
-Because `KConfig` defaults all fields to empty slices, `src/KConfig.zon` can be initialized to an empty struct (`.{}`) without causing compile errors in `build.zig`.
+```bash
+# Update Unix/Linux sources and database
+zig build update-src
 
-1. **optionally reset `src/KConfig.zon` to empty**:
+# Update Windows sources and database
+zig build -Dtarget=x86_64-windows-gnu update-src
+```
 
-   ```bash
-   printf ".{}\n" > src/KConfig.zon
-   ```
-
-2. **Run `update-src`**:
-
-   ```bash
-   zig build update-src
-   ```
-
-   This runs `gen_build_files` to parse upstream `Config.in`, `Kbuild.src`, and applet source files, and writes:
-   - `src/KConfig.zon`: Topologically sorted options, menus, comments, and `cfiles`
-   - `include/applets.h`: Injected applet metadata table
-   - `include/autoconf_if.h`: Fallback macro guards
-
-3. **Rebuild**:
-
-   ```bash
-   zig build
-   ```
+This updates:
+- `src/generated/{unix,windows}/KConfig.zon`: Topologically sorted options and source condition mappings
+- `src/generated/{unix,windows}/include/applets.h`: Injected applet metadata table
+- `src/generated/{unix,windows}/include/usage.h`: Injected usage documentation table
 
 ---
-
 
 ## Supported Targets
 
@@ -103,6 +175,7 @@ All targets listed below are tested and verified to compile cleanly with the nat
 | :---------------------- | :------------------------- | :---- | :------ | :------- |
 | **x86_64**              | `x86_64-linux-musl`        | musl  | Static  | Verified |
 | **x86_64**              | `x86_64-linux-gnu`         | glibc | Dynamic | Verified |
+| **x86_64 (Windows)**    | `x86_64-windows-gnu`       | mingw | Static  | Verified |
 | **x86 (i386)**          | `x86-linux-musl`           | musl  | Static  | Verified |
 | **x86 (i386)**          | `x86-linux-gnu`            | glibc | Dynamic | Verified |
 | **AArch64 (ARM64)**     | `aarch64-linux-musl`       | musl  | Static  | Verified |
@@ -118,6 +191,16 @@ All targets listed below are tested and verified to compile cleanly with the nat
 | **s390x (IBM Z)**       | `s390x-linux-musl`         | musl  | Static  | Verified |
 | **LoongArch (64-bit)**  | `loongarch64-linux-musl`   | musl  | Static  | Verified |
 
+### CI Pre-Built Artifacts
+
+Continuous integration automatically runs tests, checks formatting,
+and produces `ReleaseSmall` binaries for the following targets, uploaded as workflow artifacts:
+- `busybox-x86_64-linux-musl`
+- `busybox-x86-linux-musl`
+- `busybox-aarch64-linux-musl`
+- `busybox-x86_64-windows-gnu`
+
+---
 
 ## Testing and Formatting
 
@@ -140,5 +223,6 @@ zig build testsuite -- cat echo date
 Format the repository:
 
 ```bash
+# Format sources
 zig build fmt
 ```
