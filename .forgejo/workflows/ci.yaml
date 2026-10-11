@@ -9,30 +9,40 @@ on:
 
 jobs:
   build:
-    runs-on: codeberg-medium
+    runs-on: linux-self-hosted
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: https://codeberg.org/mlugg/setup-zig@v2
+      - run: apt update && apt install -y zip unzip
+      - run: zig env
       - run: zig build test fmt -Dfmtcheck
       - run: zig build -Dtarget=x86_64-linux-musl -Doptimize=small -p zig-out/x86_64-linux-musl
       - run: zig build -Dtarget=x86-linux-musl -Doptimize=small -p zig-out/x86-linux-musl
       - run: zig build -Dtarget=aarch64-linux-musl -Doptimize=small -p zig-out/aarch64-linux-musl
       - run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=small -p zig-out/x86_64-windows-gnu
-      - uses: actions/upload-artifact@v4
+
+      - name: "upload artifacts x86_64-linux-musl"
+        uses: https://data.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: busybox-x86_64-linux-musl
           path: zig-out/x86_64-linux-musl/bin/busybox
-      - uses: actions/upload-artifact@v4
+
+      - name: "upload artifacts x86-linux-musl"
+        uses: https://data.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: busybox-x86-linux-musl
           path: zig-out/x86-linux-musl/bin/busybox
-      - uses: actions/upload-artifact@v4
+
+      - name: "upload artifacts aarch64-linux-musl"
+        uses: https://data.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: busybox-aarch64-linux-musl
           path: zig-out/aarch64-linux-musl/bin/busybox
-      - uses: actions/upload-artifact@v4
+
+      - name: "upload artifacts x86_64-windows-gnu"
+        uses: https://data.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: busybox-x86_64-windows-gnu
           path: zig-out/x86_64-windows-gnu/bin/busybox.exe
