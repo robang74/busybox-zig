@@ -15,7 +15,7 @@
 
 const std = @import("std");
 const KConfig = @This();
-pub const baseline_non_windows = @import("baseline_not_windows.zon");
+pub const baseline_windows = @import("baseline_windows.zon");
 
 pub const Index = u32;
 
@@ -1198,7 +1198,12 @@ pub fn resolveDefaultOptions(
                 }
 
                 if (target.result.os.tag == .windows) {
-                    inline for (baseline_non_windows) |win_key| {
+                    inline for (baseline_windows.add) |win_key| {
+                        if (std.mem.eql(u8, option.name, win_key)) {
+                            baseline_default = true;
+                        }
+                    }
+                    inline for (baseline_windows.remove) |win_key| {
                         if (std.mem.eql(u8, option.name, win_key)) {
                             baseline_default = false;
                         }

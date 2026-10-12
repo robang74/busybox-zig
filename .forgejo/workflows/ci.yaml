@@ -21,7 +21,7 @@ jobs:
       - run: zig build -Dtarget=x86_64-linux-musl -Doptimize=small -p zig-out/x86_64-linux-musl
       - run: zig build -Dtarget=x86-linux-musl -Doptimize=small -p zig-out/x86-linux-musl
       - run: zig build -Dtarget=aarch64-linux-musl -Doptimize=small -p zig-out/aarch64-linux-musl
-      - run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=small -DFEATURE_PREFER_APPLETS=true -p zig-out/x86_64-windows-gnu
+      - run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=small -p zig-out/x86_64-windows-gnu
 
       - name: "upload artifacts x86_64-linux-musl"
         uses: https://data.forgejo.org/forgejo/upload-artifact@v4
