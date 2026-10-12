@@ -134,11 +134,11 @@ pub fn main(init: std.process.Init) !void {
             while (klines.next()) |raw_line| {
                 const trimmed = std.mem.trim(u8, raw_line, &std.ascii.whitespace);
                 if (std.mem.endsWith(u8, trimmed, "\\")) {
-                    logical_line.appendSlice(arena, trimmed[0 .. trimmed.len - 1]) catch @panic("OOM");
-                    logical_line.append(arena, ' ') catch @panic("OOM");
+                    try logical_line.appendSlice(arena, trimmed[0 .. trimmed.len - 1]);
+                    try logical_line.append(arena, ' ');
                 } else {
                     if (logical_line.items.len > 0) {
-                        logical_line.appendSlice(arena, trimmed) catch @panic("OOM");
+                        try logical_line.appendSlice(arena, trimmed);
                         try kbuild_scanner.parseKbuildLine(logical_line.items, input_dir_stripped, &dir_vars);
                         logical_line.clearRetainingCapacity();
                     } else {
@@ -201,11 +201,11 @@ pub fn main(init: std.process.Init) !void {
                 if (std.mem.startsWith(u8, line, "//kbuild:")) {
                     const kline = std.mem.trim(u8, line["//kbuild:".len..], &std.ascii.whitespace);
                     if (std.mem.endsWith(u8, kline, "\\")) {
-                        kbuild_logical_line.appendSlice(arena, kline[0 .. kline.len - 1]) catch @panic("OOM");
-                        kbuild_logical_line.append(arena, ' ') catch @panic("OOM");
+                        try kbuild_logical_line.appendSlice(arena, kline[0 .. kline.len - 1]);
+                        try kbuild_logical_line.append(arena, ' ');
                     } else {
                         if (kbuild_logical_line.items.len > 0) {
-                            kbuild_logical_line.appendSlice(arena, kline) catch @panic("OOM");
+                            try kbuild_logical_line.appendSlice(arena, kline);
                             try kbuild_scanner.parseKbuildLine(kbuild_logical_line.items, input_dir_stripped, &dir_vars);
                             kbuild_logical_line.clearRetainingCapacity();
                         } else {
