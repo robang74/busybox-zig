@@ -116,8 +116,6 @@ pub fn build(b: *Build) !void {
         .optimize = optimize,
         .link_libc = true,
     });
-    make_embedded_scripts_mod.addIncludePath(h_include);
-    make_embedded_scripts_mod.addIncludePath(config_include);
     make_embedded_scripts_mod.addIncludePath(busybox_dep.path("include"));
     make_embedded_scripts_mod.addIncludePath(busybox_dep.path("archival"));
     make_embedded_scripts_mod.addIncludePath(busybox_dep.path(""));
@@ -194,12 +192,7 @@ pub fn build(b: *Build) !void {
     usage_data_c.addIncludePath(h_include);
     usage_data_c.addIncludePath(busybox_dep.path("include"));
     usage_data_c.addIncludePath(busybox_dep.path("archival"));
-    usage_data_c.addIncludePath(busybox_dep.path(""));
     const usage_data_mod = usage_data_c.mod;
-    usage_data_mod.addCSourceFile(.{
-        .file = b.path("src/bzlib_compress.c"),
-        .flags = &.{"-fno-sanitize=undefined"},
-    });
 
     // Generate usage_compressed.h at runtime on host using make_usage_compressed.zig
     const make_usage_compressed_mod = b.createModule(.{
@@ -211,6 +204,14 @@ pub fn build(b: *Build) !void {
             .name = "usage_data",
             .module = usage_data_mod,
         }},
+    });
+    const libbz2 = b.createModule()
+    make_usage_compressed_mod.addIncludePath(busybox_dep.path("include"));
+    make_usage_compressed_mod.addIncludePath(busybox_dep.path("archival"));
+    make_usage_compressed_mod.addIncludePath(busybox_dep.path(""));
+    make_usage_compressed_mod.addCSourceFile(.{
+        .file = b.path("src/bzlib_compress.c"),
+        .flags = &.{"-fno-sanitize=undefined"},
     });
 
     const make_usage_compressed_exe = b.addExecutable(.{
