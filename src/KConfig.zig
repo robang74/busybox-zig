@@ -31,6 +31,61 @@ comments: []const Comment = &.{},
 /// All source files and their enabling condition symbols extracted from `Kbuild.src` and `//kbuild:` comments.
 cfiles: []const CFile = &.{},
 
+pub fn deinit(self: KConfig, allocator: std.mem.Allocator) void {
+    for (self.options) |opt| {
+        if (opt.name.len > 0) allocator.free(opt.name);
+        if (opt.prompt) |p| allocator.free(p);
+        if (opt.default) |d| {
+            switch (d) {
+                .STRING => |s| allocator.free(s),
+                .HEX => |h| allocator.free(h),
+                else => {},
+            }
+        }
+        for (opt.depdendencies) |dep| {
+            allocator.free(dep.option);
+        }
+        if (opt.depdendencies.len > 0) allocator.free(opt.depdendencies);
+        for (opt.selects) |sel| {
+            allocator.free(sel);
+        }
+        if (opt.selects.len > 0) allocator.free(opt.selects);
+        if (opt.range) |r| {
+            if (r.min.symbolOrNull()) |s| allocator.free(s);
+            if (r.max.symbolOrNull()) |s| allocator.free(s);
+        }
+        if (opt.help.len > 0) allocator.free(opt.help);
+    }
+    if (self.options.len > 0) allocator.free(self.options);
+
+    for (self.menus) |menu| {
+        if (menu.name.len > 0) allocator.free(menu.name);
+        for (menu.depdendencies) |dep| {
+            allocator.free(dep.option);
+        }
+        if (menu.depdendencies.len > 0) allocator.free(menu.depdendencies);
+    }
+    if (self.menus.len > 0) allocator.free(self.menus);
+
+    for (self.comments) |comment| {
+        if (comment.prompt.len > 0) allocator.free(comment.prompt);
+        for (comment.depdendencies) |dep| {
+            allocator.free(dep.option);
+        }
+        if (comment.depdendencies.len > 0) allocator.free(comment.depdendencies);
+    }
+    if (self.comments.len > 0) allocator.free(self.comments);
+
+    for (self.cfiles) |cfile| {
+        allocator.free(cfile.name);
+        for (cfile.conditions) |cond| {
+            allocator.free(cond);
+        }
+        if (cfile.conditions.len > 0) allocator.free(cfile.conditions);
+    }
+    if (self.cfiles.len > 0) allocator.free(self.cfiles);
+}
+
 /// A configuration option entry (`config <NAME>`).
 pub const Option = struct {
     name: []const u8 = "",
@@ -184,6 +239,8 @@ pub const Wip = struct {
     options: std.ArrayList(Option) = .empty,
     option_has_type: bool = false,
     option: Option = .{ .type = undefined },
+    option_deps: std.ArrayList(Dependency) = .empty,
+    option_selects: std.ArrayList([]const u8) = .empty,
     help: std.ArrayList(u8) = .empty,
     menus: std.ArrayList(Menu) = .empty,
     comments: std.ArrayList(Comment) = .empty,
@@ -216,7 +273,115 @@ pub const Wip = struct {
         };
     }
 
-    pub fn addFileCondition(self: *Wip, target: []const u8, cond: []const u8, guard: ?[]const u8) !void {
+    pub fn setGuard(self: *Wip, guard: ?[]const u8) void {
+        if (self.current_guard) |old| self.gpa.free(old);
+        self.current_guard = guard;
+    }
+
+    pub fn deinit(self: *Wip) void {
+        self.setGuard(null);
+        self.current_file = null;
+
+        // Clean up in-flight option if not finished
+        if (self.option.name.len > 0) self.gpa.free(self.option.name);
+        if (self.option.prompt) |p| self.gpa.free(p);
+        if (self.option.default) |d| {
+            switch (d) {
+                .STRING => |s| self.gpa.free(s),
+                .HEX => |h| self.gpa.free(h),
+                else => {},
+            }
+        }
+        if (self.option.range) |r| {
+            if (r.min.symbolOrNull()) |s| self.gpa.free(s);
+            if (r.max.symbolOrNull()) |s| self.gpa.free(s);
+        }
+        for (self.option_deps.items) |dep| self.gpa.free(dep.option);
+        self.option_deps.deinit(self.gpa);
+        for (self.option_selects.items) |sel| self.gpa.free(sel);
+        self.option_selects.deinit(self.gpa);
+        for (self.option.depdendencies) |dep| self.gpa.free(dep.option);
+        if (self.option.depdendencies.len > 0) self.gpa.free(self.option.depdendencies);
+        for (self.option.selects) |sel| self.gpa.free(sel);
+        if (self.option.selects.len > 0) self.gpa.free(self.option.selects);
+        if (self.option.help.len > 0) self.gpa.free(self.option.help);
+        self.option = .{ .type = undefined };
+
+        self.help.deinit(self.gpa);
+
+        // If finalize was NOT called, free unfinished options/menus/comments/cfiles:
+        for (self.options.items) |opt| {
+            if (opt.name.len > 0) self.gpa.free(opt.name);
+            if (opt.prompt) |p| self.gpa.free(p);
+            if (opt.default) |d| {
+                switch (d) {
+                    .STRING => |s| self.gpa.free(s),
+                    .HEX => |h| self.gpa.free(h),
+                    else => {},
+                }
+            }
+            for (opt.depdendencies) |dep| self.gpa.free(dep.option);
+            if (opt.depdendencies.len > 0) self.gpa.free(opt.depdendencies);
+            for (opt.selects) |sel| self.gpa.free(sel);
+            if (opt.selects.len > 0) self.gpa.free(opt.selects);
+            if (opt.range) |r| {
+                if (r.min.symbolOrNull()) |s| self.gpa.free(s);
+                if (r.max.symbolOrNull()) |s| self.gpa.free(s);
+            }
+            if (opt.help.len > 0) self.gpa.free(opt.help);
+        }
+        self.options.deinit(self.gpa);
+
+        for (self.menus.items) |menu| {
+            if (menu.name.len > 0) self.gpa.free(menu.name);
+            for (menu.depdendencies) |dep| self.gpa.free(dep.option);
+            if (menu.depdendencies.len > 0) self.gpa.free(menu.depdendencies);
+        }
+        self.menus.deinit(self.gpa);
+
+        for (self.comments.items) |comment| {
+            if (comment.prompt.len > 0) self.gpa.free(comment.prompt);
+            for (comment.depdendencies) |dep| self.gpa.free(dep.option);
+            if (comment.depdendencies.len > 0) self.gpa.free(comment.depdendencies);
+        }
+        self.comments.deinit(self.gpa);
+
+        for (self.cfiles.items) |cfile| {
+            self.gpa.free(cfile.name);
+            for (cfile.conditions) |cond| self.gpa.free(cond);
+            if (cfile.conditions.len > 0) self.gpa.free(cfile.conditions);
+        }
+        self.cfiles.deinit(self.gpa);
+
+        // Clean up stacks
+        self.menu_stack.deinit(self.gpa);
+        for (self.menu_deps_stack.items) |*lvl| {
+            for (lvl.items) |dep| self.gpa.free(dep);
+            lvl.deinit(self.gpa);
+        }
+        self.menu_deps_stack.deinit(self.gpa);
+
+        for (self.if_stack.items) |cond| self.gpa.free(cond);
+        self.if_stack.deinit(self.gpa);
+
+        if (self.choice_default) |d| self.gpa.free(d);
+        self.choice_default = null;
+        for (self.choice_depends.items) |dep| self.gpa.free(dep);
+        self.choice_depends.deinit(self.gpa);
+
+        if (self.cfile_map) |*map| {
+            var iter = map.iterator();
+            while (iter.next()) |entry| {
+                self.gpa.free(entry.key_ptr.*);
+                for (entry.value_ptr.items) |c| self.gpa.free(c);
+                entry.value_ptr.deinit(self.gpa);
+            }
+            map.deinit();
+            self.cfile_map = null;
+        }
+    }
+
+    fn addFileCondition(self: *Wip, target: []const u8, cond: []const u8, guard: ?[]const u8) !void {
         if (self.cfile_map == null) {
             self.cfile_map = std.StringHashMap(std.ArrayList([]const u8)).init(self.gpa);
         }
@@ -227,6 +392,7 @@ pub const Wip = struct {
 
         const gop = try self.cfile_map.?.getOrPut(target);
         if (!gop.found_existing) {
+            gop.key_ptr.* = try self.gpa.dupe(u8, target);
             gop.value_ptr.* = std.ArrayList([]const u8).empty;
         }
 
@@ -279,9 +445,9 @@ pub const Wip = struct {
                             sym = sym["CONFIG_".len..];
                         }
                         if (is_eq) {
-                            self.current_guard = try self.gpa.dupe(u8, sym);
+                            self.setGuard(try self.gpa.dupe(u8, sym));
                         } else {
-                            self.current_guard = try std.fmt.allocPrint(self.gpa, "!{s}", .{sym});
+                            self.setGuard(try std.fmt.allocPrint(self.gpa, "!{s}", .{sym}));
                         }
                         return;
                     }
@@ -293,16 +459,16 @@ pub const Wip = struct {
         if (std.mem.eql(u8, trimmed, "else")) {
             if (self.current_guard) |g| {
                 if (std.mem.startsWith(u8, g, "!")) {
-                    self.current_guard = try self.gpa.dupe(u8, g[1..]);
+                    self.setGuard(try self.gpa.dupe(u8, g[1..]));
                 } else {
-                    self.current_guard = try std.fmt.allocPrint(self.gpa, "!{s}", .{g});
+                    self.setGuard(try std.fmt.allocPrint(self.gpa, "!{s}", .{g}));
                 }
             }
             return;
         }
 
         if (std.mem.eql(u8, trimmed, "endif")) {
-            self.current_guard = null;
+            self.setGuard(null);
             return;
         }
 
@@ -310,7 +476,13 @@ pub const Wip = struct {
         if (std.mem.indexOf(u8, trimmed, ":=")) |pos| {
             const var_name = std.mem.trim(u8, trimmed[0..pos], &std.ascii.whitespace);
             const var_val = std.mem.trim(u8, trimmed[pos + 2 ..], &std.ascii.whitespace);
-            try vars.put(try self.gpa.dupe(u8, var_name), try self.gpa.dupe(u8, var_val));
+            const gop = try vars.getOrPut(var_name);
+            if (!gop.found_existing) {
+                gop.key_ptr.* = try vars.allocator.dupe(u8, var_name);
+            } else {
+                vars.allocator.free(gop.value_ptr.*);
+            }
+            gop.value_ptr.* = try vars.allocator.dupe(u8, var_val);
             if (std.mem.startsWith(u8, var_name, "lib-") or std.mem.startsWith(u8, var_name, "obj-")) {
                 try self.handleTargetAssignment(var_name, var_val, input_dir_stripped, vars);
             }
@@ -372,16 +544,6 @@ pub const Wip = struct {
         if (!std.mem.endsWith(u8, token, ".o")) return;
         const obj_base = token[0 .. token.len - 2];
 
-        const rel_c = if (input_dir_stripped.len > 0)
-            try std.fmt.allocPrint(self.gpa, "{s}/{s}.c", .{ input_dir_stripped, obj_base })
-        else
-            try std.fmt.allocPrint(self.gpa, "{s}.c", .{obj_base});
-
-        const rel_s = if (input_dir_stripped.len > 0)
-            try std.fmt.allocPrint(self.gpa, "{s}/{s}.S", .{ input_dir_stripped, obj_base })
-        else
-            try std.fmt.allocPrint(self.gpa, "{s}.S", .{obj_base});
-
         const should_apply_guard = blk: {
             if (self.current_guard == null) break :blk false;
             if (self.current_file) |cf| {
@@ -391,24 +553,41 @@ pub const Wip = struct {
         };
         const active_guard = if (should_apply_guard) self.current_guard else null;
 
-        if (self.basedir.access(self.io, rel_c, .{})) |_| {
-            try self.addFileCondition(rel_c, cond, active_guard);
-            return;
-        } else |_| {}
+        {
+            const rel_c = if (input_dir_stripped.len > 0)
+                try std.fmt.allocPrint(self.gpa, "{s}/{s}.c", .{ input_dir_stripped, obj_base })
+            else
+                try std.fmt.allocPrint(self.gpa, "{s}.c", .{obj_base});
+            defer self.gpa.free(rel_c);
 
-        if (self.basedir.access(self.io, rel_s, .{})) |_| {
-            try self.addFileCondition(rel_s, cond, active_guard);
-            return;
-        } else |_| {}
+            if (self.basedir.access(self.io, rel_c, .{})) |_| {
+                try self.addFileCondition(rel_c, cond, active_guard);
+                return;
+            } else |_| {}
+        }
+
+        {
+            const rel_s = if (input_dir_stripped.len > 0)
+                try std.fmt.allocPrint(self.gpa, "{s}/{s}.S", .{ input_dir_stripped, obj_base })
+            else
+                try std.fmt.allocPrint(self.gpa, "{s}.S", .{obj_base});
+            defer self.gpa.free(rel_s);
+
+            if (self.basedir.access(self.io, rel_s, .{})) |_| {
+                try self.addFileCondition(rel_s, cond, active_guard);
+                return;
+            } else |_| {}
+        }
     }
 
-    fn toCFileList(self: *Wip) ![]CFile {
+    pub fn toCFileList(self: *Wip) ![]CFile {
+        if (self.cfiles.items.len > 0) return self.cfiles.items;
         if (self.cfile_map == null) return &.{};
-        var list = std.ArrayList(CFile).empty;
+
         var iter = self.cfile_map.?.iterator();
         while (iter.next()) |entry| {
             const fname = entry.key_ptr.*;
-            const conds = entry.value_ptr.*;
+            var conds = entry.value_ptr.*;
 
             var has_y = false;
             for (conds.items) |c| {
@@ -418,30 +597,53 @@ pub const Wip = struct {
                 }
             }
 
-            const final_conds = if (has_y)
-                &.{}
-            else blk: {
+            const final_conds = if (has_y) blk: {
+                for (conds.items) |c| {
+                    self.gpa.free(c);
+                }
+                conds.deinit(self.gpa);
+                break :blk @as([]const []const u8, &.{});
+            } else blk: {
                 std.mem.sort([]const u8, conds.items, {}, struct {
                     fn lessThan(_: void, a: []const u8, b: []const u8) bool {
                         return std.mem.order(u8, a, b) == .lt;
                     }
                 }.lessThan);
-                break :blk conds.items;
+                break :blk try conds.toOwnedSlice(self.gpa);
             };
 
-            try list.append(self.gpa, .{
+            try self.cfiles.append(self.gpa, .{
                 .name = fname,
                 .conditions = final_conds,
             });
         }
 
-        std.mem.sort(CFile, list.items, {}, struct {
+        self.cfile_map.?.deinit();
+        self.cfile_map = null;
+
+        std.mem.sort(CFile, self.cfiles.items, {}, struct {
             fn lessThan(_: void, a: CFile, b: CFile) bool {
                 return std.mem.order(u8, a.name, b.name) == .lt;
             }
         }.lessThan);
 
-        return list.toOwnedSlice(self.gpa);
+        return self.cfiles.items;
+    }
+
+    fn appendMenuOrCommentDeps(self: *Wip, target_deps: *[]const Dependency, expr: []const u8) !void {
+        const old_deps = target_deps.*;
+        var deps = std.ArrayList(Dependency).empty;
+        errdefer {
+            for (deps.items[old_deps.len..]) |d| self.gpa.free(d.option);
+            deps.deinit(self.gpa);
+        }
+        try deps.appendSlice(self.gpa, old_deps);
+        try self.extractSymbolsToDeps(expr, &deps);
+        target_deps.* = if (deps.items.len > 0)
+            try deps.toOwnedSlice(self.gpa)
+        else
+            &.{};
+        if (old_deps.len > 0) self.gpa.free(old_deps);
     }
 
     pub const ParseKConfigError = error{
@@ -488,7 +690,12 @@ pub const Wip = struct {
                 try self.finishBlock();
                 const rest = std.mem.trim(u8, trimmed_line["comment ".len..], &std.ascii.whitespace);
                 const title = try self.getId(rest);
+                errdefer self.gpa.free(title);
                 var comment_deps = std.ArrayList(Dependency).empty;
+                errdefer {
+                    for (comment_deps.items) |d| self.gpa.free(d.option);
+                    comment_deps.deinit(self.gpa);
+                }
                 for (self.if_stack.items) |cond| {
                     try self.extractSymbolsToDeps(cond, &comment_deps);
                 }
@@ -497,9 +704,13 @@ pub const Wip = struct {
                         try self.extractSymbolsToDeps(cond, &comment_deps);
                     }
                 }
+                const c_deps = if (comment_deps.items.len > 0)
+                    try comment_deps.toOwnedSlice(self.gpa)
+                else
+                    &.{};
                 try self.comments.append(self.gpa, .{
                     .prompt = title,
-                    .depdendencies = try comment_deps.toOwnedSlice(self.gpa),
+                    .depdendencies = c_deps,
                 });
                 self.state = .comment;
                 continue :line;
@@ -510,13 +721,22 @@ pub const Wip = struct {
                 try self.finishBlock();
                 const rest = std.mem.trim(u8, trimmed_line["menu ".len..], &std.ascii.whitespace);
                 const title = try self.getId(rest);
+                errdefer self.gpa.free(title);
                 var menu_initial_deps = std.ArrayList(Dependency).empty;
+                errdefer {
+                    for (menu_initial_deps.items) |d| self.gpa.free(d.option);
+                    menu_initial_deps.deinit(self.gpa);
+                }
                 for (self.if_stack.items) |cond| {
                     try self.extractSymbolsToDeps(cond, &menu_initial_deps);
                 }
+                const m_deps = if (menu_initial_deps.items.len > 0)
+                    try menu_initial_deps.toOwnedSlice(self.gpa)
+                else
+                    &.{};
                 try self.menus.append(self.gpa, .{
                     .name = title,
-                    .depdendencies = try menu_initial_deps.toOwnedSlice(self.gpa),
+                    .depdendencies = m_deps,
                 });
                 const menu_idx: Index = @intCast(self.menus.items.len - 1);
                 try self.menu_stack.append(self.gpa, menu_idx);
@@ -531,6 +751,7 @@ pub const Wip = struct {
                 _ = self.menu_stack.pop();
                 if (self.menu_deps_stack.pop()) |popped| {
                     var p = popped;
+                    for (p.items) |dep| self.gpa.free(dep);
                     p.deinit(self.gpa);
                 }
                 self.state = .init;
@@ -541,7 +762,9 @@ pub const Wip = struct {
             if (std.mem.eql(u8, line_no_comment, "choice") or std.mem.startsWith(u8, line_no_comment, "choice ")) {
                 try self.finishBlock();
                 self.in_choice = true;
+                if (self.choice_default) |d| self.gpa.free(d);
                 self.choice_default = null;
+                for (self.choice_depends.items) |dep| self.gpa.free(dep);
                 self.choice_depends.clearRetainingCapacity();
                 self.state = .choice;
                 continue :line;
@@ -550,7 +773,9 @@ pub const Wip = struct {
             if (std.mem.eql(u8, line_no_comment, "endchoice") or std.mem.startsWith(u8, line_no_comment, "endchoice ")) {
                 try self.finishBlock();
                 self.in_choice = false;
+                if (self.choice_default) |d| self.gpa.free(d);
                 self.choice_default = null;
+                for (self.choice_depends.items) |dep| self.gpa.free(dep);
                 self.choice_depends.clearRetainingCapacity();
                 self.state = .init;
                 continue :line;
@@ -564,8 +789,8 @@ pub const Wip = struct {
             }
 
             if (std.mem.eql(u8, line_no_comment, "endif") or std.mem.startsWith(u8, line_no_comment, "endif ")) {
-                if (self.if_stack.items.len > 0) {
-                    _ = self.if_stack.pop();
+                if (self.if_stack.pop()) |popped| {
+                    self.gpa.free(popped);
                 }
                 continue :line;
             }
@@ -626,6 +851,7 @@ pub const Wip = struct {
                         self.option.type = typet[1];
                         const rest_clean = std.mem.trim(u8, if (std.mem.find(u8, rest, "#")) |pos| rest[0..pos] else rest, &std.ascii.whitespace);
                         if (rest_clean.len > 0) {
+                            if (self.option.prompt) |old| self.gpa.free(old);
                             self.option.prompt = try self.getId(rest_clean);
                         }
                         continue :line;
@@ -637,6 +863,7 @@ pub const Wip = struct {
             if (std.mem.startsWith(u8, trimmed_line, "prompt ")) {
                 const rest = std.mem.trim(u8, trimmed_line["prompt ".len..], &std.ascii.whitespace);
                 if (self.state == .config) {
+                    if (self.option.prompt) |old| self.gpa.free(old);
                     self.option.prompt = try self.getId(rest);
                 }
                 continue :line;
@@ -651,11 +878,19 @@ pub const Wip = struct {
                     rest, &std.ascii.whitespace);
 
                 if (self.in_choice and (self.state == .choice or self.state == .init)) {
+                    if (self.choice_default) |old| self.gpa.free(old);
                     self.choice_default = try self.getId(rest_no_comment);
                     continue :line;
                 }
 
                 if (!self.option_has_type) return error.TypeNotKnown;
+                if (self.option.default) |old| {
+                    switch (old) {
+                        .STRING => |s| self.gpa.free(s),
+                        .HEX => |h| self.gpa.free(h),
+                        else => {},
+                    }
+                }
                 switch (self.option.type) {
                     .BOOL => {
                         if (std.mem.eql(u8, rest_no_comment, "y")) {
@@ -702,19 +937,11 @@ pub const Wip = struct {
                     try self.choice_depends.append(self.gpa, try self.gpa.dupe(u8, expr));
                 } else if (self.state == .comment) {
                     if (self.comments.items.len > 0) {
-                        var deps = std.ArrayList(Dependency).empty;
-                        defer deps.deinit(self.gpa);
-                        try deps.appendSlice(self.gpa, self.comments.items[self.comments.items.len - 1].depdendencies);
-                        try self.extractSymbolsToDeps(expr, &deps);
-                        self.comments.items[self.comments.items.len - 1].depdendencies = try deps.toOwnedSlice(self.gpa);
+                        try self.appendMenuOrCommentDeps(&self.comments.items[self.comments.items.len - 1].depdendencies, expr);
                     }
                 } else if (self.state == .menu) {
                     if (self.menus.items.len > 0) {
-                        var deps = std.ArrayList(Dependency).empty;
-                        defer deps.deinit(self.gpa);
-                        try deps.appendSlice(self.gpa, self.menus.items[self.menus.items.len - 1].depdendencies);
-                        try self.extractSymbolsToDeps(expr, &deps);
-                        self.menus.items[self.menus.items.len - 1].depdendencies = try deps.toOwnedSlice(self.gpa);
+                        try self.appendMenuOrCommentDeps(&self.menus.items[self.menus.items.len - 1].depdendencies, expr);
                     }
                     if (self.menu_deps_stack.items.len > 0) {
                         try self.menu_deps_stack.items[self.menu_deps_stack.items.len - 1].append(self.gpa, try self.gpa.dupe(u8, expr));
@@ -723,11 +950,7 @@ pub const Wip = struct {
                     if (self.menu_deps_stack.items.len > 0) {
                         try self.menu_deps_stack.items[self.menu_deps_stack.items.len - 1].append(self.gpa, try self.gpa.dupe(u8, expr));
                         if (self.menus.items.len > 0) {
-                            var deps = std.ArrayList(Dependency).empty;
-                            defer deps.deinit(self.gpa);
-                            try deps.appendSlice(self.gpa, self.menus.items[self.menus.items.len - 1].depdendencies);
-                            try self.extractSymbolsToDeps(expr, &deps);
-                            self.menus.items[self.menus.items.len - 1].depdendencies = try deps.toOwnedSlice(self.gpa);
+                            try self.appendMenuOrCommentDeps(&self.menus.items[self.menus.items.len - 1].depdendencies, expr);
                         }
                     }
                 }
@@ -752,7 +975,12 @@ pub const Wip = struct {
                 if (tokens.next()) |min_s| {
                     if (tokens.next()) |max_s| {
                         const min_b = try self.parseBound(min_s);
+                        errdefer if (min_b.symbolOrNull()) |s| self.gpa.free(s);
                         const max_b = try self.parseBound(max_s);
+                        if (self.option.range) |old_r| {
+                            if (old_r.min.symbolOrNull()) |s| self.gpa.free(s);
+                            if (old_r.max.symbolOrNull()) |s| self.gpa.free(s);
+                        }
                         self.option.range = .{ .min = min_b, .max = max_b };
                     }
                 }
@@ -778,16 +1006,52 @@ pub const Wip = struct {
         }
     }
 
+    /// Finalizes parsing, performs topological sort, populates cfiles, and returns the finished KConfig.
+    /// Caller owns the returned KConfig and must deinit it with final_config.deinit(allocator).
+    pub fn finalize(self: *Wip) !KConfig {
+        try self.finishBlock();
+        if (self.cfiles.items.len == 0 and self.cfile_map != null) {
+            _ = try self.toCFileList();
+        }
+        const final_cfiles = try self.cfiles.toOwnedSlice(self.gpa);
+        self.cfiles = .empty;
+
+        const sorted_options = if (self.options.items.len > 1) blk: {
+            const sorted = try topologicalSort(self.gpa, self.options.items);
+            self.options.deinit(self.gpa);
+            break :blk sorted;
+        } else blk: {
+            break :blk try self.options.toOwnedSlice(self.gpa);
+        };
+        self.options = .empty;
+
+        const final_menus = try self.menus.toOwnedSlice(self.gpa);
+        self.menus = .empty;
+
+        const final_comments = try self.comments.toOwnedSlice(self.gpa);
+        self.comments = .empty;
+
+        self.state = .finished;
+
+        return KConfig{
+            .options = sorted_options,
+            .menus = final_menus,
+            .comments = final_comments,
+            .cfiles = final_cfiles,
+        };
+    }
+
     /// Completes parsing, performs topological sort, populates cfiles from kbuild scanning, and marks finished.
     pub fn finish(self: *Wip) !void {
         try self.finishBlock();
-        const sorted = try topologicalSort(self.gpa, self.options.items);
-        self.options.items = sorted;
-        if (self.cfile_map) |*map| {
-            if (map.count() > 0 and self.cfiles.items.len == 0) {
-                const cfiles_list = try self.toCFileList();
-                try self.cfiles.appendSlice(self.gpa, cfiles_list);
-            }
+        if (self.cfiles.items.len == 0 and self.cfile_map != null) {
+            _ = try self.toCFileList();
+        }
+        if (self.options.items.len > 1) {
+            const sorted = try topologicalSort(self.gpa, self.options.items);
+            self.options.deinit(self.gpa);
+            self.options.items = sorted;
+            self.options.capacity = sorted.len;
         }
         self.state = .finished;
     }
@@ -879,18 +1143,14 @@ pub const Wip = struct {
         else
             opt_name;
 
-        for (self.option.depdendencies) |dep| {
+        for (self.option_deps.items) |dep| {
             if (std.mem.eql(u8, dep.option, clean_name)) return;
         }
 
-        var list = std.ArrayList(Dependency).empty;
-        defer list.deinit(self.gpa);
-        try list.appendSlice(self.gpa, self.option.depdendencies);
-        try list.append(self.gpa, .{
+        try self.option_deps.append(self.gpa, .{
             .option = try self.gpa.dupe(u8, clean_name),
             .negated = negated,
         });
-        self.option.depdendencies = try list.toOwnedSlice(self.gpa);
     }
 
     fn parseExprDependencies(self: *Wip, expr: []const u8) !void {
@@ -963,21 +1223,20 @@ pub const Wip = struct {
         else
             sym_name;
 
-        for (self.option.selects) |sel| {
+        for (self.option_selects.items) |sel| {
             if (std.mem.eql(u8, sel, clean_name)) return;
         }
 
-        var list = std.ArrayList([]const u8).empty;
-        defer list.deinit(self.gpa);
-        try list.appendSlice(self.gpa, self.option.selects);
-        try list.append(self.gpa, try self.gpa.dupe(u8, clean_name));
-        self.option.selects = try list.toOwnedSlice(self.gpa);
+        try self.option_selects.append(self.gpa, try self.gpa.dupe(u8, clean_name));
     }
 
     fn finishBlock(self: *Wip) ParseKConfigError!void {
         if (self.state == .help) {
             if (self.option.name.len > 0) {
+                if (self.option.help.len > 0) self.gpa.free(self.option.help);
                 self.option.help = try self.help.toOwnedSlice(self.gpa);
+            } else {
+                self.help.deinit(self.gpa);
             }
             self.help = .empty;
         }
@@ -987,9 +1246,26 @@ pub const Wip = struct {
                 std.log.err("Option '{s}' has unknown type!", .{self.option.name});
                 return error.TypeNotKnown;
             }
+            self.option.depdendencies = if (self.option_deps.items.len > 0)
+                try self.option_deps.toOwnedSlice(self.gpa)
+            else
+                &.{};
+            self.option_deps = .empty;
+
+            self.option.selects = if (self.option_selects.items.len > 0)
+                try self.option_selects.toOwnedSlice(self.gpa)
+            else
+                &.{};
+            self.option_selects = .empty;
+
             try self.options.append(self.gpa, self.option);
             self.option_has_type = false;
             self.option = .{ .type = undefined };
+        } else {
+            for (self.option_deps.items) |dep| self.gpa.free(dep.option);
+            self.option_deps.clearRetainingCapacity();
+            for (self.option_selects.items) |sel| self.gpa.free(sel);
+            self.option_selects.clearRetainingCapacity();
         }
         self.state = if (self.in_choice) .choice else .init;
     }
@@ -1712,11 +1988,8 @@ test "toDotConfig produces valid round-trip .config" {
 }
 
 test "KbuildScanner file condition and CFile list generation" {
-    var arena_impl = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena_impl.deinit();
-    const arena = arena_impl.allocator();
-
-    var scanner = Wip.init(arena, undefined, undefined);
+    var scanner = Wip.init(std.testing.allocator, undefined, undefined);
+    defer scanner.deinit();
 
     try scanner.addFileCondition("shell/ash.c", "CONFIG_ASH", null);
     try scanner.addFileCondition("coreutils/echo.c", "ECHO", null);
@@ -1728,8 +2001,114 @@ test "KbuildScanner file condition and CFile list generation" {
     try std.testing.expectEqualStrings("shell/ash.c", cfiles[1].name);
     try std.testing.expectEqualStrings("ASH", cfiles[1].conditions[0]);
 
-    try scanner.finish();
-    const cfg = scanner.config();
+    const cfg = try scanner.finalize();
+    defer cfg.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), cfg.cfiles.len);
     try std.testing.expectEqualStrings("coreutils/echo.c", cfg.cfiles[0].name);
+}
+
+test "Wip parseKconfigLine and finalize memory leak check" {
+    var scanner = Wip.init(std.testing.allocator, undefined, undefined);
+    defer scanner.deinit();
+
+    const sample_kconfig =
+        \\menu "Coreutils"
+        \\  depends on FOO
+        \\
+        \\config ECHO
+        \\  bool "echo"
+        \\  default y
+        \\  depends on BAR && !BAZ
+        \\  select COMMON
+        \\  help
+        \\    Echo the STRINGs to standard output.
+        \\
+        \\comment "End of coreutils"
+        \\  depends on FOO
+        \\endmenu
+    ;
+
+    try scanner.parseKconfigLine(sample_kconfig);
+
+    const cfg = try scanner.finalize();
+    defer cfg.deinit(std.testing.allocator);
+
+    try std.testing.expectEqual(@as(usize, 1), cfg.menus.len);
+    try std.testing.expectEqualStrings("Coreutils", cfg.menus[0].name);
+    try std.testing.expectEqual(@as(usize, 1), cfg.options.len);
+    try std.testing.expectEqualStrings("ECHO", cfg.options[0].name);
+    try std.testing.expectEqual(@as(usize, 1), cfg.comments.len);
+    try std.testing.expectEqualStrings("End of coreutils", cfg.comments[0].prompt);
+}
+
+test "Wip choices, ranges, and topological sort memory leak check" {
+    var scanner = Wip.init(std.testing.allocator, undefined, undefined);
+    defer scanner.deinit();
+
+    const sample =
+        \\if SOME_FEATURE
+        \\
+        \\choice
+        \\  prompt "Choose implementation"
+        \\  default IMPL_A
+        \\  depends on PARENT_OPT
+        \\
+        \\config IMPL_A
+        \\  bool "Implementation A"
+        \\
+        \\config IMPL_B
+        \\  bool "Implementation B"
+        \\
+        \\endchoice
+        \\
+        \\config INT_PARAM
+        \\  int "Integer parameter"
+        \\  default 10
+        \\  range 0 MAX_LIMIT
+        \\
+        \\config STR_PARAM
+        \\  string "String parameter"
+        \\  default "hello world"
+        \\
+        \\config HEX_PARAM
+        \\  hex "Hex parameter"
+        \\  default 0x1f
+        \\
+        \\endif
+    ;
+
+    try scanner.parseKconfigLine(sample);
+
+    const cfg = try scanner.finalize();
+    defer cfg.deinit(std.testing.allocator);
+
+    try std.testing.expectEqual(@as(usize, 5), cfg.options.len);
+}
+
+test "Wip deinit without finalize frees all resources" {
+    var scanner = Wip.init(std.testing.allocator, undefined, undefined);
+    defer scanner.deinit();
+
+    try scanner.addFileCondition("shell/ash.c", "CONFIG_ASH", "GUARD_FEATURE");
+    scanner.setGuard(try std.testing.allocator.dupe(u8, "TEMP_GUARD"));
+
+    const partial_kconfig =
+        \\menu "Unfinished Menu"
+        \\  depends on COND1
+        \\
+        \\if COND2
+        \\
+        \\choice
+        \\  prompt "Choice"
+        \\  default OPT1
+        \\
+        \\config OPT1
+        \\  bool "Option 1"
+        \\  select OTHER
+        \\  help
+        \\    Incomplete help text
+    ;
+
+    try scanner.parseKconfigLine(partial_kconfig);
+    // Deliberately do NOT call finalize(). defer scanner.deinit() will run.
 }

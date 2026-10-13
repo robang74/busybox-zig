@@ -104,7 +104,8 @@ pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
     const basedir = try cwd.openDir(io, input_base.?, .{});
     defer basedir.close(io);
 
-    var config = KConfig.Wip.init(arena, io, basedir);
+    var config = KConfig.Wip.init(gpa, io, basedir);
+    defer config.deinit();
 
     {
         const inf = try basedir.readFileAlloc(io, "Config.in", arena, .unlimited);
@@ -126,7 +127,7 @@ pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
         var dir_vars = std.StringHashMap([]const u8).init(arena);
 
         // Parse Kbuild.src if present in this directory
-        config.current_guard = null;
+        config.setGuard(null);
         config.current_file = null;
         if (indir.readFileAlloc(io, "Kbuild.src", arena, .unlimited)) |kbuild_content| {
             var klines = std.mem.splitAny(u8, kbuild_content, "\r\n");
@@ -189,7 +190,7 @@ pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
         }.lessThan);
 
         for (c_files.items) |c_file_name| {
-            config.current_guard = null;
+            config.setGuard(null);
             config.current_file = c_file_name[0 .. c_file_name.len - 2];
             var first_config_line_in_file: bool = true;
 
@@ -253,7 +254,8 @@ pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
         }
     }
 
-    try config.finish();
+    const final_config = try config.finalize();
+    defer final_config.deinit(gpa);
 
     try kconfig_zon.print("{f}\n", .{struct {
         cfg: KConfig,
@@ -263,7 +265,7 @@ pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
             }, w);
         }
     }{
-        .cfg = config.config(),
+        .cfg = final_config,
     }});
 
     try applets_h.flush();
