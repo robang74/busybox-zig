@@ -22,10 +22,14 @@ const usage =
 ;
 
 pub fn main(init: std.process.Init) !void {
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    return main_args(init, args[1..]);
+}
+
+pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
     const gpa = init.gpa;
     const io = init.io;
     const arena = init.arena.allocator();
-    const args = try init.minimal.args.toSlice(arena);
     const cwd = std.Io.Dir.cwd();
 
     var applets_h_path: ?[]const u8 = null;
@@ -35,7 +39,7 @@ pub fn main(init: std.process.Init) !void {
     var input_base: ?[]const u8 = null;
     var inpaths = std.ArrayList([]const u8).empty;
 
-    for (args[1..]) |arg| {
+    for (args) |arg| {
         if (std.mem.startsWith(u8, arg, "--output-applets-h=")) {
             applets_h_path = arg["--output-applets-h=".len..];
         } else if (std.mem.startsWith(u8, arg, "--output-usage-h=")) {

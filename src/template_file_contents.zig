@@ -64,10 +64,13 @@ pub fn parseArg(arg: []const u8) !ParsedArg {
 }
 
 pub fn main(init: std.process.Init) !void {
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    return main_args(init, args[1..]);
+}
+
+pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
     const gpa = init.gpa;
     const io = init.io;
-    const arena = init.arena.allocator();
-    const args = try init.minimal.args.toSlice(arena);
     const cwd = std.Io.Dir.cwd();
 
     var template_path: ?[]const u8 = null;
@@ -81,7 +84,7 @@ pub fn main(init: std.process.Init) !void {
         replacements.deinit(gpa);
     }
 
-    for (args[1..]) |arg| {
+    for (args) |arg| {
         const parsed = parseArg(arg) catch |err| switch (err) {
             error.InvalidArg => {
                 std.log.err("invalid argument format: {s}", .{arg});

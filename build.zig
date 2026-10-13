@@ -14,7 +14,6 @@ const std = @import("std");
 const Build = std.Build;
 const LazyPath = Build.LazyPath;
 const KConfig = @import("src/KConfig.zig");
-const Translator = @import("translate_c").Translator;
 const BB_VERSION = "1.38.0";
 
 pub const KConfigInstance = struct {
@@ -54,9 +53,25 @@ pub fn build(b: *Build) !void {
         return;
     };
 
-    const translate_c_dep = b.dependency("translate_c", .{});
+    const bbbuilder_mod = b.createModule(.{
+        .root_source_file = b.path("src/bbbuilder.zig"),
+        .target = b.graph.host,
+        .link_libc = true,
+    });
+    bbbuilder_mod.addIncludePath(busybox_dep.path("include"));
+    bbbuilder_mod.addIncludePath(busybox_dep.path("archival"));
+    bbbuilder_mod.addIncludePath(busybox_dep.path(""));
+    bbbuilder_mod.addCSourceFile(.{
+        .file = b.path("src/bzlib_compress.c"),
+        .flags = &.{"-fno-sanitize=undefined"},
+    });
 
-    addUpdateSrc(b, optimize, config_instance.path, busybox_dep);
+    const bbbuilder = b.addExecutable(.{
+        .name = "bbbuilder",
+        .root_module = bbbuilder_mod,
+    });
+
+    addUpdateSrc(b, bbbuilder, config_instance.path, busybox_dep);
 
     const headers = b.step("headers", "install generated headers");
     b.getInstallStep().dependOn(headers);
@@ -68,15 +83,8 @@ pub fn build(b: *Build) !void {
     const config_file = config_wf.add("Config.zon", config_text);
 
     // Generate autoconf_inner.h iteratively at runtime to avoid heavy comptime loops
-    const make_autoconf_h = b.addExecutable(.{
-        .name = "make_autoconf_h",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/make_autoconf_h.zig"),
-            .target = b.graph.host,
-            .optimize = optimize,
-        }),
-    });
-    const make_autoconf_run = b.addRunArtifact(make_autoconf_h);
+    const make_autoconf_run = b.addRunArtifact(bbbuilder);
+    make_autoconf_run.addArg("make-autoconf-h");
     make_autoconf_run.addPrefixedFileArg("--config=", config_file);
     const autoconf_h = make_autoconf_run.addPrefixedOutputFileArg(
         "--output=",
@@ -109,26 +117,9 @@ pub fn build(b: *Build) !void {
         .install_subdir = "",
     }).step);
 
-    // Generate embedded_scripts.h at runtime on host using make_embedded_scripts_h.zig
-    const make_embedded_scripts_mod = b.createModule(.{
-        .root_source_file = b.path("src/make_embedded_scripts_h.zig"),
-        .target = b.graph.host,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    make_embedded_scripts_mod.addIncludePath(busybox_dep.path("include"));
-    make_embedded_scripts_mod.addIncludePath(busybox_dep.path("archival"));
-    make_embedded_scripts_mod.addIncludePath(busybox_dep.path(""));
-    make_embedded_scripts_mod.addCSourceFile(.{
-        .file = b.path("src/bzlib_compress.c"),
-        .flags = &.{"-fno-sanitize=undefined"},
-    });
-
-    const make_embedded_scripts_exe = b.addExecutable(.{
-        .name = "make_embedded_scripts_h",
-        .root_module = make_embedded_scripts_mod,
-    });
-    const make_embedded_scripts_run = b.addRunArtifact(make_embedded_scripts_exe);
+    // Generate embedded_scripts.h at runtime on host using make-embedded-scripts-h subcommand
+    const make_embedded_scripts_run = b.addRunArtifact(bbbuilder);
+    make_embedded_scripts_run.addArg("make-embedded-scripts-h");
     const embedded_scripts_h = make_embedded_scripts_run.addPrefixedOutputFileArg(
         "--output=",
         "embedded_scripts.h",
@@ -178,47 +169,27 @@ pub fn build(b: *Build) !void {
         "Config.zon",
     ).step);
 
-    // Translate usage_data.h using translate-c dependency
-    const usage_data_c = Translator.init(translate_c_dep, .{
-        .name = "usage_data",
-        .c_source_file = b.path("src/usage_data.h"),
-        .target = b.graph.host,
-        .optimize = optimize,
-        .pub_static = true,
-        .func_bodies = true,
+    // Compile upstream applets/usage.c to emit sorted raw usage strings
+    const usage_exe = b.addExecutable(.{
+        .name = "usage",
+        .root_module = b.createModule(.{
+            .target = b.graph.host,
+            .optimize = optimize,
+            .link_libc = true,
+        }),
     });
-
-    usage_data_c.addIncludePath(config_include);
-    usage_data_c.addIncludePath(h_include);
-    usage_data_c.addIncludePath(busybox_dep.path("include"));
-    usage_data_c.addIncludePath(busybox_dep.path("archival"));
-    const usage_data_mod = usage_data_c.mod;
-
-    // Generate usage_compressed.h at runtime on host using make_usage_compressed.zig
-    const make_usage_compressed_mod = b.createModule(.{
-        .root_source_file = b.path("src/make_usage_compressed.zig"),
-        .target = b.graph.host,
-        .optimize = optimize,
-        .link_libc = true,
-        .imports = &.{.{
-            .name = "usage_data",
-            .module = usage_data_mod,
-        }},
+    usage_exe.root_module.addCSourceFile(.{
+        .file = busybox_dep.path("applets/usage.c"),
     });
-    make_usage_compressed_mod.addIncludePath(busybox_dep.path("include"));
-    make_usage_compressed_mod.addIncludePath(busybox_dep.path("archival"));
-    make_usage_compressed_mod.addIncludePath(busybox_dep.path(""));
-    make_usage_compressed_mod.addCSourceFile(.{
-        .file = b.path("src/bzlib_compress.c"),
-        .flags = &.{"-fno-sanitize=undefined"},
-    });
+    usage_exe.root_module.addIncludePath(config_include);
+    usage_exe.root_module.addIncludePath(h_include);
+    const usage_run = b.addRunArtifact(usage_exe);
+    const unpacked_usage = usage_run.captureStdOut(.{});
 
-    const make_usage_compressed_exe = b.addExecutable(.{
-        .name = "make_usage_compressed",
-        .root_module = make_usage_compressed_mod,
-    });
-
-    const make_usage_compressed_run = b.addRunArtifact(make_usage_compressed_exe);
+    // Generate usage_compressed.h at runtime on host using make-usage-compressed subcommand
+    const make_usage_compressed_run = b.addRunArtifact(bbbuilder);
+    make_usage_compressed_run.addArg("make-usage-compressed");
+    make_usage_compressed_run.addPrefixedFileArg("--input=", unpacked_usage);
     const usage_compressed_h = make_usage_compressed_run.addPrefixedOutputFileArg("--output=", "usage_compressed.h");
 
     headers.dependOn(&b.addInstallHeaderFile(
@@ -344,68 +315,14 @@ pub fn build(b: *Build) !void {
 
     const test_step = b.step("test", "Run unit tests in all Zig sources");
 
-    const kconfig_tests = b.addTest(.{
-        .name = "test-kconfig",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/KConfig.zig"),
-            .target = b.graph.host,
-            .optimize = optimize,
-        }),
+    const bbbuilder_tests = b.addTest(.{
+        .name = "test-bbbuilder",
+        .root_module = bbbuilder_mod,
     });
-    test_step.dependOn(&b.addRunArtifact(kconfig_tests).step);
+    test_step.dependOn(&b.addRunArtifact(bbbuilder_tests).step);
 
-    const template_tests = b.addTest(.{
-        .name = "test-template_file_contents",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/template_file_contents.zig"),
-            .target = b.graph.host,
-            .optimize = optimize,
-        }),
-    });
-    test_step.dependOn(&b.addRunArtifact(template_tests).step);
-
-    const autoconf_tests = b.addTest(.{
-        .name = "test-make_autoconf_h",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/make_autoconf_h.zig"),
-            .target = b.graph.host,
-            .optimize = optimize,
-        }),
-    });
-    test_step.dependOn(&b.addRunArtifact(autoconf_tests).step);
-
-    const gen_build_files_tests = b.addTest(.{
-        .name = "test-gen_build_files",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/gen_build_files.zig"),
-            .target = b.graph.host,
-            .optimize = optimize,
-        }),
-    });
-    test_step.dependOn(&b.addRunArtifact(gen_build_files_tests).step);
-
-    const make_usage_compressed_tests = b.addTest(.{
-        .name = "test-make_usage_compressed",
-        .root_module = make_usage_compressed_mod,
-    });
-    test_step.dependOn(&b.addRunArtifact(make_usage_compressed_tests).step);
-
-    const make_embedded_scripts_tests = b.addTest(.{
-        .name = "test-make_embedded_scripts_h",
-        .root_module = make_embedded_scripts_mod,
-    });
-    test_step.dependOn(&b.addRunArtifact(make_embedded_scripts_tests).step);
-
-    const testsuite_runner_exe = b.addExecutable(.{
-        .name = "testsuite_runner",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/testsuite_runner.zig"),
-            .target = b.graph.host,
-            .optimize = optimize,
-        }),
-    });
-
-    const testsuite_run = b.addRunArtifact(testsuite_runner_exe);
+    const testsuite_run = b.addRunArtifact(bbbuilder);
+    testsuite_run.addArg("testsuite-runner");
     const testsuite_tmp = b.addWriteFiles();
     testsuite_tmp.mode = .tmp;
     testsuite_run.addPrefixedFileArg("--tmpdir=", testsuite_tmp.getDirectory());
@@ -417,16 +334,6 @@ pub fn build(b: *Build) !void {
     const testsuite_step = b.step("testsuite", "Run the BusyBox testsuite");
     testsuite_step.dependOn(&testsuite_run.step);
 
-    const testsuite_runner_tests = b.addTest(.{
-        .name = "test-testsuite_runner",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/testsuite_runner.zig"),
-            .target = b.graph.host,
-            .optimize = optimize,
-        }),
-    });
-    test_step.dependOn(&b.addRunArtifact(testsuite_runner_tests).step);
-
     if (target.result.cpu.arch == b.graph.host.result.cpu.arch and target.result.os.tag == b.graph.host.result.os.tag) {
         test_step.dependOn(&testsuite_run.step);
     }
@@ -434,7 +341,7 @@ pub fn build(b: *Build) !void {
 
 fn addUpdateSrc(
     b: *std.Build,
-    optimize: std.lang.OptimizeMode,
+    bbbuilder: *std.Build.Step.Compile,
     path: []const u8,
     busybox_dep: *std.Build.Dependency,
 ) void {
@@ -443,15 +350,8 @@ fn addUpdateSrc(
     update_src.dependOn(&update_src_step.step);
 
     // Scanner / code generator step for applets, configs, and Kbuild definitions
-    const gen_build_files_exe = b.addExecutable(.{
-        .name = "gen_build_files",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/gen_build_files.zig"),
-            .target = b.graph.host,
-            .optimize = optimize,
-        }),
-    });
-    const gen_build_files = b.addRunArtifact(gen_build_files_exe);
+    const gen_build_files = b.addRunArtifact(bbbuilder);
+    gen_build_files.addArg("gen-build-files");
     const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
     const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
     // const kconfig_in = gen_build_files.addPrefixedOutputFileArg("--output-config-in=", "Config.in");
@@ -497,6 +397,7 @@ fn addUpdateSrc(
 
     const applets_h = TemplateFileContents.run(
         b,
+        bbbuilder,
         busybox_dep.path("include/applets.src.h"),
         "applets.h",
         .{
@@ -507,6 +408,7 @@ fn addUpdateSrc(
 
     const usage_h = TemplateFileContents.run(
         b,
+        bbbuilder,
         busybox_dep.path("include/usage.src.h"),
         "usage.h",
         .{
@@ -589,15 +491,9 @@ const win32_sources: []const []const u8 = &.{
 
 pub const TemplateFileContents = struct {
     /// Replaces keys in a file, accepts known values and lazypaths to files as arguments.
-    pub fn run(b: *Build, src: LazyPath, basename: []const u8, args: anytype) LazyPath {
-        const exe = b.addExecutable(.{
-            .name = "template_file_contents",
-            .root_module = b.createModule(.{
-                .root_source_file = b.path("src/template_file_contents.zig"),
-                .target = b.graph.host,
-            }),
-        });
-        const run_exe = b.addRunArtifact(exe);
+    pub fn run(b: *Build, bbbuilder: *Build.Step.Compile, src: LazyPath, basename: []const u8, args: anytype) LazyPath {
+        const run_exe = b.addRunArtifact(bbbuilder);
+        run_exe.addArg("template-file-contents");
         run_exe.addPrefixedFileArg("--template=", src);
         const out = run_exe.addPrefixedOutputFileArg("--output=", basename);
         inline for (comptime std.meta.fieldNames(@TypeOf(args))) |field| {

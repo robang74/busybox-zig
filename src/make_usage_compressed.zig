@@ -14,28 +14,47 @@
 //!     5. Formats `PACKED_USAGE` with 16 octal byte literals per line (`0%03o,`).
 
 const std = @import("std");
-const usage_data = @import("usage_data");
 
 const usage =
-    \\usage: make_usage_compressed --output=<output_filepath>
+    \\usage: make_usage_compressed --input=<input_filepath> --output=<output_filepath>
     \\
 ;
 
-const Entry = struct {
-    name: []const u8,
-    usage_text: []const u8,
+const bz = struct {
+    pub const bz_stream = extern struct {
+        state: ?*anyopaque,
+        next_in: ?[*]const u8,
+        next_out: ?[*]u8,
+        avail_in: c_uint,
+        avail_out: c_uint,
+        total_out: c_ulonglong,
+    };
+
+    pub extern fn busybox_bzCompressInit(strm: *bz_stream, blockSize100k: c_int) void;
+    pub extern fn busybox_bzCompress(strm: *bz_stream, action: c_int) c_int;
+
+    pub const BZ_FINISH = 2;
+    pub const BZ_FINISH_OK = 3;
+    pub const BZ_STREAM_END = 4;
 };
 
 pub fn main(init: std.process.Init) !void {
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    return main_args(init, args[1..]);
+}
+
+pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
     const io = init.io;
     const arena = init.arena.allocator();
-    const args = try init.minimal.args.toSlice(arena);
     const cwd = std.Io.Dir.cwd();
 
+    var input_path: ?[]const u8 = null;
     var output_path: ?[]const u8 = null;
 
-    for (args[1..]) |arg| {
-        if (std.mem.startsWith(u8, arg, "--output=")) {
+    for (args) |arg| {
+        if (std.mem.startsWith(u8, arg, "--input=")) {
+            input_path = arg["--input=".len..];
+        } else if (std.mem.startsWith(u8, arg, "--output=")) {
             output_path = arg["--output=".len..];
         } else if (std.mem.eql(u8, arg, "-h") or std.mem.eql(u8, arg, "--help")) {
             try std.Io.File.stdout().writeStreamingAll(io, usage);
@@ -47,49 +66,31 @@ pub fn main(init: std.process.Init) !void {
         }
     }
 
-    if (output_path == null) {
+    if (input_path == null or output_path == null) {
         try std.Io.File.stdout().writeStreamingAll(io, usage);
-        std.log.err("missing required option: --output=<path>", .{});
+        if (input_path == null) std.log.err("missing required option: --input=<path>", .{});
+        if (output_path == null) std.log.err("missing required option: --output=<path>", .{});
         std.process.exit(1);
     }
 
-    // Collect applet usage definitions from translated C data
-    var entries = std.ArrayList(Entry).empty;
-    for (usage_data.usage_array) |item| {
-        const name = if (item.aname) |n| std.mem.span(n) else "";
-        const ustr = if (item.usage) |u| std.mem.span(u) else "";
-        try entries.append(arena, .{
-            .name = name,
-            .usage_text = ustr,
-        });
-    }
-
-    // Sort alphabetically by applet name matching upstream Busybox
-    std.mem.sort(Entry, entries.items, {}, struct {
-        fn lessThan(_: void, a: Entry, b: Entry) bool {
-            return std.mem.order(u8, a.name, b.name) == .lt;
-        }
-    }.lessThan);
-
-    // Calculate total unpacked size (each message followed by null terminator)
-    var total_unpacked: usize = 0;
-    for (entries.items) |entry| {
-        total_unpacked += entry.usage_text.len + 1;
-    }
-
-    const unpacked = try arena.alloc(u8, total_unpacked);
-    var offset: usize = 0;
-    for (entries.items) |entry| {
-        @memcpy(unpacked[offset .. offset + entry.usage_text.len], entry.usage_text);
-        unpacked[offset + entry.usage_text.len] = 0;
-        offset += entry.usage_text.len + 1;
-    }
+    const unpacked = try cwd.readFileAlloc(io, input_path.?, arena, .unlimited);
 
     const output_fd = try cwd.createFile(io, output_path.?, .{});
     defer output_fd.close(io);
     var output_buf: [4096]u8 = undefined;
     var output_w = output_fd.writer(io, &output_buf);
     const output = &output_w.interface;
+
+    try formatUsageCompressed(output, unpacked, arena);
+    try output.flush();
+}
+
+pub fn formatUsageCompressed(
+    output: *std.Io.Writer,
+    unpacked: []const u8,
+    arena: std.mem.Allocator,
+) !void {
+    const total_unpacked = unpacked.len;
 
     // 1. Emit UNPACKED_USAGE (16 octal bytes per line)
     try output.writeAll("#define UNPACKED_USAGE \"\" \\\n");
@@ -113,17 +114,17 @@ pub fn main(init: std.process.Init) !void {
         const max_packed = total_unpacked * 2 + 1024;
         const packed_data = try arena.alloc(u8, max_packed);
 
-        var strm: usage_data.bz_stream = std.mem.zeroes(usage_data.bz_stream);
-        usage_data.busybox_bzCompressInit(&strm, 1);
+        var strm: bz.bz_stream = std.mem.zeroes(bz.bz_stream);
+        bz.busybox_bzCompressInit(&strm, 1);
         strm.next_in = unpacked.ptr;
         strm.avail_in = @intCast(total_unpacked);
         strm.next_out = packed_data.ptr;
         strm.avail_out = @intCast(max_packed);
 
         while (true) {
-            const ret = usage_data.busybox_bzCompress(&strm, usage_data.BZ_FINISH);
-            if (ret == usage_data.BZ_STREAM_END) break;
-            if (ret != usage_data.BZ_FINISH_OK) {
+            const ret = bz.busybox_bzCompress(&strm, bz.BZ_FINISH);
+            if (ret == bz.BZ_STREAM_END) break;
+            if (ret != bz.BZ_FINISH_OK) {
                 std.log.err("bzip2 compression failed with code {d}", .{ret});
                 return error.CompressionFailed;
             }
@@ -144,28 +145,17 @@ pub fn main(init: std.process.Init) !void {
         }
     }
     try output.writeAll("\n");
-
-    try output.flush();
 }
 
-export fn xmalloc(size: usize) callconv(.c) ?*anyopaque {
-    return std.c.malloc(size) orelse std.process.exit(1);
-}
+test "formatUsageCompressed" {
+    var alloc: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer alloc.deinit();
+    const writer = &alloc.writer;
 
-export fn xzalloc(size: usize) callconv(.c) ?*anyopaque {
-    return std.c.calloc(1, size) orelse std.process.exit(1);
-}
+    var arena_impl = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_impl.deinit();
 
-test "Entry alphabetical sorting" {
-    var entries = [_]Entry{
-        .{ .name = "zeta", .usage_text = "usage zeta" },
-        .{ .name = "alpha", .usage_text = "usage alpha" },
-    };
-    std.mem.sort(Entry, &entries, {}, struct {
-        fn lessThan(_: void, a: Entry, b: Entry) bool {
-            return std.mem.order(u8, a.name, b.name) == .lt;
-        }
-    }.lessThan);
-    try std.testing.expectEqualStrings("alpha", entries[0].name);
-    try std.testing.expectEqualStrings("zeta", entries[1].name);
+    try formatUsageCompressed(writer, "hello\x00world\x00", arena_impl.allocator());
+    try std.testing.expect(std.mem.indexOf(u8, alloc.written(), "#define UNPACKED_USAGE_LENGTH 12") != null);
+    try std.testing.expect(std.mem.indexOf(u8, alloc.written(), "#define PACKED_USAGE \\") != null);
 }

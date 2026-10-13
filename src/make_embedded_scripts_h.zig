@@ -39,18 +39,14 @@ const bz = struct {
     pub const BZ_STREAM_END = 4;
 };
 
-export fn xmalloc(size: usize) callconv(.c) ?*anyopaque {
-    return std.c.malloc(size) orelse std.process.exit(1);
-}
-
-export fn xzalloc(size: usize) callconv(.c) ?*anyopaque {
-    return std.c.calloc(1, size) orelse std.process.exit(1);
-}
-
 pub fn main(init: std.process.Init) !void {
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    return main_args(init, args[1..]);
+}
+
+pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
     const io = init.io;
     const arena = init.arena.allocator();
-    const args = try init.minimal.args.toSlice(arena);
     const cwd = std.Io.Dir.cwd();
 
     var output_path: ?[]const u8 = null;
@@ -59,7 +55,7 @@ pub fn main(init: std.process.Init) !void {
     var applets_sh_path: ?[]const u8 = null;
     var embed_path: ?[]const u8 = null;
 
-    for (args[1..]) |arg| {
+    for (args) |arg| {
         if (std.mem.startsWith(u8, arg, "--output=")) {
             output_path = arg["--output=".len..];
         } else if (std.mem.startsWith(u8, arg, "--config=")) {

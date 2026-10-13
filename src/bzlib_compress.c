@@ -12,8 +12,8 @@
 #define bb__aliased_uint64_t uint64_t
 #define bb__aliased_uint32_t uint32_t
 
-void *xmalloc(size_t size);
-void *xzalloc(size_t size);
+#define xmalloc(size) malloc(size)
+#define xzalloc(size) calloc(1, size)
 
 #define BZIP2_SPEED 5
 

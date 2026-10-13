@@ -57,11 +57,15 @@ pub const Options = struct {
 };
 
 pub fn main(init: std.process.Init) !void {
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    return main_args(init, args[1..]);
+}
+
+pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
     const io = init.io;
     const arena = init.arena.allocator();
-    const args = try init.minimal.args.toSlice(arena);
 
-    const options = parseArgs(args[1..], arena) catch |err| switch (err) {
+    const options = parseArgs(args, arena) catch |err| switch (err) {
         error.HelpRequested => {
             try std.Io.File.stdout().writeStreamingAll(io, usage);
             return;
