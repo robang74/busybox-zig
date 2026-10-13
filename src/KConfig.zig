@@ -1041,21 +1041,6 @@ pub const Wip = struct {
         };
     }
 
-    /// Completes parsing, performs topological sort, populates cfiles from kbuild scanning, and marks finished.
-    pub fn finish(self: *Wip) !void {
-        try self.finishBlock();
-        if (self.cfiles.items.len == 0 and self.cfile_map != null) {
-            _ = try self.toCFileList();
-        }
-        if (self.options.items.len > 1) {
-            const sorted = try topologicalSort(self.gpa, self.options.items);
-            self.options.deinit(self.gpa);
-            self.options.items = sorted;
-            self.options.capacity = sorted.len;
-        }
-        self.state = .finished;
-    }
-
     /// Converts the WIP state into the final immutable `KConfig` instance.
     pub fn config(self: Wip) KConfig {
         return .{
