@@ -205,7 +205,6 @@ pub fn build(b: *Build) !void {
             .module = usage_data_mod,
         }},
     });
-    const libbz2 = b.createModule()
     make_usage_compressed_mod.addIncludePath(busybox_dep.path("include"));
     make_usage_compressed_mod.addIncludePath(busybox_dep.path("archival"));
     make_usage_compressed_mod.addIncludePath(busybox_dep.path(""));
