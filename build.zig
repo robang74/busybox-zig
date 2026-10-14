@@ -52,13 +52,15 @@ pub fn build(b: *Build) !void {
     const busybox_dep = config_instance.dep(b) orelse {
         return;
     };
+    const bb_include = busybox_dep.path("include");
+    b.addNamedLazyPath("bb_include", bb_include);
 
     const bbbuilder_mod = b.createModule(.{
         .root_source_file = b.path("src/bbbuilder.zig"),
         .target = b.graph.host,
         .link_libc = true,
     });
-    bbbuilder_mod.addIncludePath(busybox_dep.path("include"));
+    bbbuilder_mod.addIncludePath(bb_include);
     bbbuilder_mod.addIncludePath(busybox_dep.path("archival"));
     bbbuilder_mod.addIncludePath(busybox_dep.path(""));
     bbbuilder_mod.addCSourceFile(.{
@@ -102,6 +104,12 @@ pub fn build(b: *Build) !void {
         \\
     , .{BB_VERSION}));
 
+    b.addNamedLazyPath("libbb_h", h_wf.add("wrap_libbb/wrap_libbb.h", 
+        \\#include "autoconf.h" 
+        \\#include "libbb.h"
+        \\
+    ));
+
     const common_bufsiz_h = h_wf.add("include/common_bufsiz.h",
         \\enum { COMMON_BUFSIZE = 1024 };
         \\extern char bb_common_bufsiz1[];
@@ -109,6 +117,7 @@ pub fn build(b: *Build) !void {
         \\
     );
     const h_include = h_wf.getDirectory().path(b, "include");
+    b.addNamedLazyPath("include", h_include);
 
     headers.dependOn(&b.addInstallHeaderFile(common_bufsiz_h, "common_bufsiz.h").step);
     headers.dependOn(&b.addInstallDirectory(.{
@@ -254,7 +263,7 @@ pub fn build(b: *Build) !void {
         usage_compressed_h.dirname(),
         embedded_scripts_h.dirname(),
         busybox_dep.path(""),
-        busybox_dep.path("include"),
+        bb_include,
         busybox_dep.path("libbb"),
         busybox_dep.path("libbb/yescrypt"),
     };
