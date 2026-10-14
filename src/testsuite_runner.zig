@@ -7,6 +7,7 @@ const usage =
     \\
     \\Options:
     \\  --busybox=<path>      Path to the busybox executable to test (required)
+    \\  --lib=<path>          Path to the shared library (e.g. libbusybox.so)
     \\  --testsuite=<path>    Path to the upstream testsuite directory (required)
     \\  --tmpdir=<path>       Path to a temporary directory
     \\  --keep-tmp            Keep the temporary directory on exit 
@@ -27,6 +28,7 @@ const usage =
 
 pub const Options = struct {
     busybox_path: []const u8,
+    lib_path: ?[]const u8 = null,
     testsuite_path: []const u8,
     autoconf_path: ?[]const u8 = null,
     config_path: ?[]const u8 = null,
@@ -118,6 +120,11 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     try std.Io.Dir.copyFile(cwd, options.busybox_path, bin_dst, "busybox", io, .{});
     try std.Io.Dir.copyFile(cwd, options.busybox_path, bin_dst, "sh", io, .{});
 
+    if (options.lib_path) |lib_path| {
+        try std.Io.Dir.copyFile(cwd, lib_path, bin_dst, std.fs.path.basename(lib_path), io, .{});
+        try std.Io.Dir.copyFile(cwd, lib_path, tmp_dir, std.fs.path.basename(lib_path), io, .{});
+    }
+
     // Also copy busybox to tmp_dir/busybox (satisfies ../../busybox lookups from inside testsuite/.tmpdir.*)
     try std.Io.Dir.copyFile(cwd, options.busybox_path, tmp_dir, "busybox", io, .{});
 
@@ -155,6 +162,28 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     const existing_path = init.environ_map.get("PATH") orelse "/bin:/usr/bin";
     const new_path = try std.fmt.allocPrint(arena, "{s}:{s}", .{ abs_bin_path, existing_path });
     try init.environ_map.put("PATH", new_path);
+
+    if (options.lib_path) |lib_path| {
+        if (std.fs.path.dirname(lib_path)) |lib_dir| {
+            if (cwd.realPathFileAlloc(io, lib_dir, arena)) |abs_lib_dir| {
+                const existing_ld = init.environ_map.get("LD_LIBRARY_PATH");
+                const new_ld = if (existing_ld) |curr|
+                    try std.fmt.allocPrint(arena, "{s}:{s}:{s}", .{ abs_bin_path, abs_lib_dir, curr })
+                else
+                    try std.fmt.allocPrint(arena, "{s}:{s}", .{ abs_bin_path, abs_lib_dir });
+                try init.environ_map.put("LD_LIBRARY_PATH", new_ld);
+            } else |_| {}
+        }
+    } else if (std.fs.path.dirname(options.busybox_path)) |bb_dir| {
+        if (cwd.realPathFileAlloc(io, bb_dir, arena)) |abs_bb_dir| {
+            const existing_ld = init.environ_map.get("LD_LIBRARY_PATH");
+            const new_ld = if (existing_ld) |curr|
+                try std.fmt.allocPrint(arena, "{s}:{s}:{s}", .{ abs_bin_path, abs_bb_dir, curr })
+            else
+                try std.fmt.allocPrint(arena, "{s}:{s}", .{ abs_bin_path, abs_bb_dir });
+            try init.environ_map.put("LD_LIBRARY_PATH", new_ld);
+        } else |_| {}
+    }
 
     // 6. Build argv for running testsuite
     var argv_list = std.ArrayList([]const u8).empty;
@@ -240,6 +269,7 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
 
 pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Options {
     var busybox_path: ?[]const u8 = null;
+    var lib_path: ?[]const u8 = null;
     var testsuite_path: ?[]const u8 = null;
     var autoconf_path: ?[]const u8 = null;
     var config_path: ?[]const u8 = null;
@@ -258,6 +288,8 @@ pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Option
     for (args) |arg| {
         if (std.mem.startsWith(u8, arg, "--busybox=")) {
             busybox_path = arg["--busybox=".len..];
+        } else if (std.mem.startsWith(u8, arg, "--lib=")) {
+            lib_path = arg["--lib=".len..];
         } else if (std.mem.startsWith(u8, arg, "--testsuite=")) {
             testsuite_path = arg["--testsuite=".len..];
         } else if (std.mem.startsWith(u8, arg, "--tmpdir=")) {
@@ -350,6 +382,7 @@ pub fn parseArgs(args: []const []const u8, allocator: std.mem.Allocator) !Option
 
     return .{
         .busybox_path = busybox_path.?,
+        .lib_path = lib_path,
         .testsuite_path = testsuite_path.?,
         .tmpdir_path = tmpdir_path,
         .keep_tmp = keep_tmp,

@@ -217,12 +217,12 @@ pub fn build(b: *Build) !void {
     const busybox = b.addModule("busybox", .{
         .target = target,
         .optimize = optimize,
+        .link_libc = true,
     });
     const exe = b.addExecutable(.{
         .name = "busybox",
         .root_module = busybox,
     });
-    b.installArtifact(exe);
 
     busybox.addIncludePath(config_include);
     busybox.addIncludePath(h_include);
@@ -273,6 +273,9 @@ pub fn build(b: *Build) !void {
         }
     }
 
+    const build_libbusybox = if (config_result.get("BUILD_LIBBUSYBOX")) |v| (if (v == .BOOL) v.BOOL else false) else false;
+    const feature_shared_busybox = if (config_result.get("FEATURE_SHARED_BUSYBOX")) |v| (if (v == .BOOL) v.BOOL else false) else false;
+
     for (config.cfiles) |cfile| {
         if (cfile.isEnabled(config_result)) {
             const wrap_content = b.fmt(
@@ -281,13 +284,13 @@ pub fn build(b: *Build) !void {
                 \\
             , .{cfile.name});
             const wrap_file = h_wf.add(b.fmt("wrap/{s}", .{cfile.name}), wrap_content);
-            if (std.mem.startsWith(u8, cfile.name, "libbb/")) {
-                libbbmod.addCSourceFile(.{
+            if (std.mem.eql(u8, cfile.name, "applets/applets.c")) {
+                busybox.addCSourceFile(.{
                     .file = wrap_file,
                     .flags = libbb_flags.items,
                 });
             } else {
-                busybox.addCSourceFile(.{
+                libbbmod.addCSourceFile(.{
                     .file = wrap_file,
                     .flags = libbb_flags.items,
                 });
@@ -296,12 +299,16 @@ pub fn build(b: *Build) !void {
     }
 
     const libbb = b.addLibrary(.{
-        .name = "bb",
+        .name = if (build_libbusybox) "busybox" else "bb",
         .root_module = libbbmod,
-        .linkage = .static,
+        .linkage = if (build_libbusybox) .dynamic else .static,
     });
     b.installArtifact(libbb);
-    busybox.linkLibrary(libbb);
+
+    if (!build_libbusybox or feature_shared_busybox) {
+        b.installArtifact(exe);
+        busybox.linkLibrary(libbb);
+    }
 
     const fmt = b.addFmt(.{
         .paths = b.pathList(&.{
@@ -321,29 +328,67 @@ pub fn build(b: *Build) !void {
     });
     test_step.dependOn(&b.addRunArtifact(bbbuilder_tests).step);
 
-    const testsuite_run = b.addRunArtifact(bbbuilder);
-    testsuite_run.addArg("testsuite-runner");
-    const testsuite_tmp = b.addWriteFiles();
-    testsuite_tmp.mode = .tmp;
-    testsuite_run.addPrefixedFileArg("--tmpdir=", testsuite_tmp.getDirectory());
-    testsuite_run.addPrefixedFileArg("--busybox=", exe.getEmittedBin());
-    testsuite_run.addPrefixedDirectoryArg("--testsuite=", busybox_dep.path("testsuite"));
-    testsuite_run.addPrefixedFileArg("--autoconf=", autoconf_h);
-    testsuite_run.addPassthruArgs();
+    if (!build_libbusybox or feature_shared_busybox) {
+        const testsuite_run = b.addRunArtifact(bbbuilder);
+        testsuite_run.addArg("testsuite-runner");
+        const testsuite_tmp = b.addWriteFiles();
+        testsuite_tmp.mode = .tmp;
+        testsuite_run.addPrefixedFileArg("--tmpdir=", testsuite_tmp.getDirectory());
+        testsuite_run.addPrefixedFileArg("--busybox=", exe.getEmittedBin());
+        if (build_libbusybox) {
+            testsuite_run.addPrefixedFileArg("--lib=", libbb.getEmittedBin());
+        }
+        testsuite_run.addPrefixedDirectoryArg("--testsuite=", busybox_dep.path("testsuite"));
+        testsuite_run.addPrefixedFileArg("--autoconf=", autoconf_h);
+        testsuite_run.addPassthruArgs();
 
-    const testsuite_step = b.step("testsuite", "Run the BusyBox testsuite");
-    testsuite_step.dependOn(&testsuite_run.step);
+        const testsuite_step = b.step("testsuite", "Run the BusyBox testsuite");
+        testsuite_step.dependOn(&testsuite_run.step);
 
-    if (target.result.cpu.arch == b.graph.host.result.cpu.arch and target.result.os.tag == b.graph.host.result.os.tag) {
-        test_step.dependOn(&testsuite_run.step);
+        if (target.result.cpu.arch == b.graph.host.result.cpu.arch and target.result.os.tag == b.graph.host.result.os.tag) {
+            test_step.dependOn(&testsuite_run.step);
+        }
     }
 }
+
+const busybox_kbuild_dirs = .{
+    "applets",
+    "archival",
+    "archival/libarchive",
+    "console-tools",
+    "coreutils",
+    "coreutils/libcoreutils",
+    "debianutils",
+    "e2fsprogs",
+    "editors",
+    "findutils",
+    "init",
+    "klibc-utils",
+    "libbb",
+    "libbb/yescrypt",
+    "libpwdgrp",
+    "loginutils",
+    "mailutils",
+    "miscutils",
+    "modutils",
+    "networking",
+    "networking/libiproute",
+    "networking/udhcp",
+    "printutils",
+    "procps",
+    "runit",
+    "selinux",
+    "shell",
+    "sysklogd",
+    "util-linux",
+    "util-linux/volume_id",
+};
 
 fn addUpdateSrc(
     b: *std.Build,
     bbbuilder: *std.Build.Step.Compile,
     path: []const u8,
-    busybox_dep: *std.Build.Dependency,
+    busybox_dep: *Build.Dependency,
 ) void {
     const update_src = b.step("update-src", "update generated sources from dependency");
     const update_src_step = b.addUpdateSourceFiles();
@@ -358,38 +403,7 @@ fn addUpdateSrc(
     const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
 
     gen_build_files.addPrefixedDirectoryArg("--base-dir=", busybox_dep.path(""));
-    inline for (&.{
-        "applets",
-        "archival",
-        "archival/libarchive",
-        "console-tools",
-        "coreutils",
-        "coreutils/libcoreutils",
-        "debianutils",
-        "e2fsprogs",
-        "editors",
-        "findutils",
-        "init",
-        "klibc-utils",
-        "libbb",
-        "libbb/yescrypt",
-        "libpwdgrp",
-        "loginutils",
-        "mailutils",
-        "miscutils",
-        "modutils",
-        "networking",
-        "networking/libiproute",
-        "networking/udhcp",
-        "printutils",
-        "procps",
-        "runit",
-        "selinux",
-        "shell",
-        "sysklogd",
-        "util-linux",
-        "util-linux/volume_id",
-    }) |bbpath| {
+    inline for (&busybox_kbuild_dirs) |bbpath| {
         gen_build_files.addPrefixedDirectoryArg("--input-dir=", busybox_dep.path(bbpath));
     }
 
