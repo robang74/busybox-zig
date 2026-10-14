@@ -240,6 +240,7 @@ pub fn build(b: *Build) !void {
     if (target.result.os.tag == .windows) {
         libbbmod.addIncludePath(busybox_dep.path("win32"));
         busybox.addIncludePath(busybox_dep.path("win32"));
+        b.addNamedLazyPath("bb_w32_include", busybox_dep.path("win32"));
         libbbmod.linkSystemLibrary("ws2_32", .{});
         for (win32_sources) |cfile| {
             const wrap_content = b.fmt(
