@@ -197,63 +197,36 @@ pub fn build(b: *Build) !void {
         "usage_compressed.h",
     ).step);
 
+    var libbb_flags: std.ArrayList([]const u8) = .empty;
+    try libbb_flags.appendSlice(b.allocator, flags);
+    try libbb_flags.append(b.allocator, b.fmt("-DBB_VER=\"{s}\"", .{BB_VERSION}));
+
+    const feature_compress_usage = if (config_result.get("FEATURE_COMPRESS_USAGE")) |v| v.BOOL else false;
+    const build_libbusybox = if (config_result.get("BUILD_LIBBUSYBOX")) |v| v.BOOL else false;
+    const feature_libbusybox_static = if (config_result.get("FEATURE_LIBBUSYBOX_STATIC")) |v| v.BOOL else false;
+    const feature_shared_busybox = if (config_result.get("FEATURE_SHARED_BUSYBOX")) |v| v.BOOL else false;
+
+    if (feature_compress_usage) {
+        // compressed usage lookups contain undefined behaviour - need to disable ubsan
+        try libbb_flags.append(b.allocator, "-fno-sanitize=undefined");
+    }
+
+    if (target.result.os.tag != .windows) {
+        if (optimize == .debug)
+            try libbb_flags.appendSlice(b.allocator, debug_flags);
+    }
+
     const libbbmod = b.addModule("libbb", .{
         .target = target,
         .optimize = optimize,
         .link_libc = true,
     });
 
-    libbbmod.addIncludePath(config_include);
-    libbbmod.addIncludePath(h_include);
-    libbbmod.addIncludePath(num_applets.dirname());
-    libbbmod.addIncludePath(applet_tables.dirname());
-    libbbmod.addIncludePath(usage_compressed_h.dirname());
-    libbbmod.addIncludePath(embedded_scripts_h.dirname());
-    libbbmod.addIncludePath(busybox_dep.path(""));
-    libbbmod.addIncludePath(busybox_dep.path("include"));
-    libbbmod.addIncludePath(busybox_dep.path("libbb"));
-    libbbmod.addIncludePath(busybox_dep.path("libbb/yescrypt"));
-
     const busybox = b.addModule("busybox", .{
         .target = target,
         .optimize = optimize,
         .link_libc = true,
     });
-    const exe = b.addExecutable(.{
-        .name = "busybox",
-        .root_module = busybox,
-    });
-
-    busybox.addIncludePath(config_include);
-    busybox.addIncludePath(h_include);
-    busybox.addIncludePath(num_applets.dirname());
-    busybox.addIncludePath(applet_tables.dirname());
-    busybox.addIncludePath(usage_compressed_h.dirname());
-    busybox.addIncludePath(embedded_scripts_h.dirname());
-    busybox.addIncludePath(busybox_dep.path(""));
-    busybox.addIncludePath(busybox_dep.path("include"));
-    busybox.addIncludePath(busybox_dep.path("libbb"));
-    busybox.addIncludePath(busybox_dep.path("libbb/yescrypt"));
-
-    var libbb_flags: std.ArrayList([]const u8) = .empty;
-    try libbb_flags.appendSlice(b.allocator, flags);
-    try libbb_flags.append(b.allocator, b.fmt("-DBB_VER=\"{s}\"", .{BB_VERSION}));
-    if (config_result.get("FEATURE_COMPRESS_USAGE")) |cfg| {
-        if (cfg == .BOOL and cfg.BOOL == true) {
-            try libbb_flags.append(b.allocator, "-fno-sanitize=undefined");
-        }
-    }
-    if (target.result.os.tag != .windows) {
-        if (optimize == .debug)
-            try libbb_flags.appendSlice(b.allocator, debug_flags);
-    }
-
-    const ifplugd_val: u1 = if (config_result.get("IFPLUGD")) |v| (if (v.BOOL) 1 else 0) else 0;
-    const mdev_val: u1 = if (config_result.get("FEATURE_MDEV_DAEMON")) |v| (if (v.BOOL) 1 else 0) else 0;
-    const uevent_val: u1 = if (config_result.get("UEVENT")) |v| (if (v.BOOL) 1 else 0) else 0;
-    try libbb_flags.append(b.allocator, b.fmt("-DENABLE_IFPLUGD={d}", .{ifplugd_val}));
-    try libbb_flags.append(b.allocator, b.fmt("-DENABLE_FEATURE_MDEV_DAEMON={d}", .{mdev_val}));
-    try libbb_flags.append(b.allocator, b.fmt("-DENABLE_UEVENT={d}", .{uevent_val}));
 
     if (target.result.os.tag == .windows) {
         libbbmod.addIncludePath(busybox_dep.path("win32"));
@@ -273,8 +246,23 @@ pub fn build(b: *Build) !void {
         }
     }
 
-    const build_libbusybox = if (config_result.get("BUILD_LIBBUSYBOX")) |v| (if (v == .BOOL) v.BOOL else false) else false;
-    const feature_shared_busybox = if (config_result.get("FEATURE_SHARED_BUSYBOX")) |v| (if (v == .BOOL) v.BOOL else false) else false;
+    const include_paths: []const LazyPath = &.{
+        config_include,
+        h_include,
+        num_applets.dirname(),
+        applet_tables.dirname(),
+        usage_compressed_h.dirname(),
+        embedded_scripts_h.dirname(),
+        busybox_dep.path(""),
+        busybox_dep.path("include"),
+        busybox_dep.path("libbb"),
+        busybox_dep.path("libbb/yescrypt"),
+    };
+
+    for (include_paths) |include| {
+        libbbmod.addIncludePath(include);
+        busybox.addIncludePath(include);
+    }
 
     for (config.cfiles) |cfile| {
         if (cfile.isEnabled(config_result)) {
@@ -299,16 +287,21 @@ pub fn build(b: *Build) !void {
     }
 
     const libbb = b.addLibrary(.{
-        .name = if (build_libbusybox) "busybox" else "bb",
+        .name = "busybox",
         .root_module = libbbmod,
-        .linkage = if (build_libbusybox) .dynamic else .static,
+        .linkage = if (build_libbusybox and (!feature_libbusybox_static)) .dynamic else .static,
     });
     b.installArtifact(libbb);
+    busybox.linkLibrary(libbb);
 
-    if (!build_libbusybox or feature_shared_busybox) {
-        b.installArtifact(exe);
-        busybox.linkLibrary(libbb);
-    }
+    const bb_exe = if (!build_libbusybox or feature_shared_busybox) exe: {
+        const bb_exe = b.addExecutable(.{
+            .name = "busybox",
+            .root_module = busybox,
+        });
+        b.installArtifact(bb_exe);
+        break :exe bb_exe;
+    } else null;
 
     const fmt = b.addFmt(.{
         .paths = b.pathList(&.{
@@ -320,7 +313,9 @@ pub fn build(b: *Build) !void {
     });
     b.step("fmt", "Format source files").dependOn(&fmt.step);
 
-    const test_step = b.step("test", "Run unit tests in all Zig sources");
+    const test_step = b.step("unittest", "Run unit tests in all Zig sources");
+    const test_and_suite_step = b.step("test", "Run unit tests and BusyBox testsuite");
+    test_and_suite_step.dependOn(test_step);
 
     const bbbuilder_tests = b.addTest(.{
         .name = "test-bbbuilder",
@@ -328,7 +323,7 @@ pub fn build(b: *Build) !void {
     });
     test_step.dependOn(&b.addRunArtifact(bbbuilder_tests).step);
 
-    if (!build_libbusybox or feature_shared_busybox) {
+    if (bb_exe) |exe| {
         const testsuite_run = b.addRunArtifact(bbbuilder);
         testsuite_run.addArg("testsuite-runner");
         const testsuite_tmp = b.addWriteFiles();
@@ -345,10 +340,55 @@ pub fn build(b: *Build) !void {
         const testsuite_step = b.step("testsuite", "Run the BusyBox testsuite");
         testsuite_step.dependOn(&testsuite_run.step);
 
-        if (target.result.cpu.arch == b.graph.host.result.cpu.arch and target.result.os.tag == b.graph.host.result.os.tag) {
-            test_step.dependOn(&testsuite_run.step);
-        }
+        test_and_suite_step.dependOn(&testsuite_run.step);
     }
+}
+
+fn addUpdateSrc(
+    b: *std.Build,
+    bbbuilder: *std.Build.Step.Compile,
+    path: []const u8,
+    busybox_dep: *Build.Dependency,
+) void {
+    const update_src = b.step("update-src", "update generated sources from dependency");
+    const update_src_step = b.addUpdateSourceFiles();
+    update_src.dependOn(&update_src_step.step);
+
+    // Scanner / code generator step for applets, configs, and Kbuild definitions
+    const gen_build_files = b.addRunArtifact(bbbuilder);
+    gen_build_files.addArg("gen-build-files");
+    const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
+    const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
+    const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
+
+    gen_build_files.addPrefixedDirectoryArg("--base-dir=", busybox_dep.path(""));
+    inline for (&busybox_kbuild_dirs) |bbpath| {
+        gen_build_files.addPrefixedDirectoryArg("--input-dir=", busybox_dep.path(bbpath));
+    }
+
+    update_src_step.addCopyFileToSource(kconfig_zon, b.fmt("{s}/{s}", .{ path, "KConfig.zon" }));
+
+    const applets_h = TemplateFileContents.run(
+        b,
+        bbbuilder,
+        busybox_dep.path("include/applets.src.h"),
+        "applets.h",
+        .{
+            .INSERT = applet_h_insert,
+        },
+    );
+    update_src_step.addCopyFileToSource(applets_h, b.fmt("{s}/include/{s}", .{ path, "applets.h" }));
+
+    const usage_h = TemplateFileContents.run(
+        b,
+        bbbuilder,
+        busybox_dep.path("include/usage.src.h"),
+        "usage.h",
+        .{
+            .INSERT = usage_h_insert,
+        },
+    );
+    update_src_step.addCopyFileToSource(usage_h, b.fmt("{s}/include/{s}", .{ path, "usage.h" }));
 }
 
 const busybox_kbuild_dirs = .{
@@ -383,54 +423,6 @@ const busybox_kbuild_dirs = .{
     "util-linux",
     "util-linux/volume_id",
 };
-
-fn addUpdateSrc(
-    b: *std.Build,
-    bbbuilder: *std.Build.Step.Compile,
-    path: []const u8,
-    busybox_dep: *Build.Dependency,
-) void {
-    const update_src = b.step("update-src", "update generated sources from dependency");
-    const update_src_step = b.addUpdateSourceFiles();
-    update_src.dependOn(&update_src_step.step);
-
-    // Scanner / code generator step for applets, configs, and Kbuild definitions
-    const gen_build_files = b.addRunArtifact(bbbuilder);
-    gen_build_files.addArg("gen-build-files");
-    const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
-    const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
-    // const kconfig_in = gen_build_files.addPrefixedOutputFileArg("--output-config-in=", "Config.in");
-    const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
-
-    gen_build_files.addPrefixedDirectoryArg("--base-dir=", busybox_dep.path(""));
-    inline for (&busybox_kbuild_dirs) |bbpath| {
-        gen_build_files.addPrefixedDirectoryArg("--input-dir=", busybox_dep.path(bbpath));
-    }
-
-    update_src_step.addCopyFileToSource(kconfig_zon, b.fmt("{s}/{s}", .{ path, "KConfig.zon" }));
-
-    const applets_h = TemplateFileContents.run(
-        b,
-        bbbuilder,
-        busybox_dep.path("include/applets.src.h"),
-        "applets.h",
-        .{
-            .INSERT = applet_h_insert,
-        },
-    );
-    update_src_step.addCopyFileToSource(applets_h, b.fmt("{s}/include/{s}", .{ path, "applets.h" }));
-
-    const usage_h = TemplateFileContents.run(
-        b,
-        bbbuilder,
-        busybox_dep.path("include/usage.src.h"),
-        "usage.h",
-        .{
-            .INSERT = usage_h_insert,
-        },
-    );
-    update_src_step.addCopyFileToSource(usage_h, b.fmt("{s}/include/{s}", .{ path, "usage.h" }));
-}
 
 const flags: []const []const u8 = &.{
     "-D_GNU_SOURCE",
