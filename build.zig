@@ -104,7 +104,7 @@ pub fn build(b: *Build) !void {
         \\
     , .{BB_VERSION}));
 
-    b.addNamedLazyPath("libbb_h", h_wf.add("wrap_libbb/wrap_libbb.h", 
+    b.addNamedLazyPath("libbb_h", h_wf.add("wrap_libbb/wrap_libbb.h",
         \\#include "autoconf.h" 
         \\#include "libbb.h"
         \\
