@@ -150,7 +150,12 @@ pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
             if (logical_line.items.len > 0) {
                 try config.parseKbuildLine(logical_line.items, input_dir_stripped, &dir_vars);
             }
-        } else |_| {}
+        } else |err| {
+            switch (err) {
+                error.FileNotFound => {},
+                else => return err,
+            }
+        }
 
         var config_suffix: ?[]const u8 = null;
         cf_src: {
