@@ -297,7 +297,7 @@ pub fn build(b: *Build) !void {
     }
 
     const libbb = b.addLibrary(.{
-        .name = "busybox",
+        .name = if (build_libbusybox) "busybox" else "bb",
         .root_module = libbbmod,
         .linkage = if (build_libbusybox and (!feature_libbusybox_static)) .dynamic else .static,
     });
