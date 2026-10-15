@@ -188,11 +188,7 @@ pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
             if (!std.mem.endsWith(u8, entry.name, ".c")) continue;
             try c_files.append(arena, try arena.dupe(u8, entry.name));
         }
-        std.mem.sort([]const u8, c_files.items, {}, struct {
-            fn lessThan(_: void, a: []const u8, b: []const u8) bool {
-                return std.mem.order(u8, a, b) == .lt;
-            }
-        }.lessThan);
+        std.mem.sort([]const u8, c_files.items, {}, u8LessThan);
 
         for (c_files.items) |c_file_name| {
             config.setGuard(null);
@@ -280,4 +276,8 @@ pub fn main_args(init: std.process.Init, args: []const [:0]const u8) !void {
         try in_w.flush();
     }
     try kconfig_zon.flush();
+}
+
+fn u8LessThan(_: void, a: []const u8, b: []const u8) bool {
+    return std.mem.lessThan(u8, a, b);
 }
