@@ -179,6 +179,12 @@ pub fn build(b: *Build) !void {
         "Config.zon",
     ).step);
 
+    const make_applets_zon_run = b.addRunArtifact(bbbuilder);
+    make_applets_zon_run.addArg("make-applets-zon");
+    make_applets_zon_run.addPrefixedFileArg("--input=", applet_tables);
+    const applets_list = make_applets_zon_run.addPrefixedOutputFileArg("--output=", "applets.zon");
+    b.addNamedLazyPath("applets", applets_list);
+
     // Compile upstream applets/usage.c to emit sorted raw usage strings
     const usage_exe = b.addExecutable(.{
         .name = "usage",

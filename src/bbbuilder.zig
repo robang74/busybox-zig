@@ -6,6 +6,7 @@
 const std = @import("std");
 
 pub const @"gen-build-files" = @import("gen_build_files.zig");
+pub const @"make-applets-zon" = @import("make_applets_zon.zig");
 pub const @"make-autoconf-h" = @import("make_autoconf_h.zig");
 pub const @"make-embedded-scripts-h" = @import("make_embedded_scripts_h.zig");
 pub const @"make-usage-compressed" = @import("make_usage_compressed.zig");
@@ -14,6 +15,7 @@ pub const @"testsuite-runner" = @import("testsuite_runner.zig");
 
 pub const Subcommand = enum {
     @"gen-build-files",
+    @"make-applets-zon",
     @"make-autoconf-h",
     @"make-embedded-scripts-h",
     @"make-usage-compressed",
@@ -26,6 +28,7 @@ const usage =
     \\
     \\Subcommands:
     \\  gen-build-files
+    \\  make-applets-zon
     \\  make-autoconf-h
     \\  make-embedded-scripts-h
     \\  make-usage-compressed

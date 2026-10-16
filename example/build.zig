@@ -1,4 +1,5 @@
 const std = @import("std");
+const oci = @import("oci");
 const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
@@ -50,4 +51,57 @@ pub fn build(b: *std.Build) void {
 
     const run_step = b.step("run", "Run the example application");
     run_step.dependOn(&run_cmd.step);
+
+    // oci image section
+
+    const bb_exe_dep = b.dependency("busybox", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const oci_tag = b.option(
+        []const u8,
+        "image-tag",
+        "tag for the oci image",
+    ) orelse "codeberg.org/dasimmet/busybox:latest";
+
+    const image = oci.createImage(b, .{});
+    const image_install = b.addInstallFile(image.getEmittedArchive(), "bin/oci-image.tar");
+    b.step("push", "build and install oci dir").dependOn(&image.index.push(.{}).step);
+    b.step("oci-archive", "create an oci container archive").dependOn(&image_install.step);
+
+    const manifest = image.addManifest(.{
+        .target = target,
+        .tag = oci_tag,
+        .config = .{
+            .Entrypoint = &.{"/bin/sh"},
+        },
+    });
+
+    const oci_dep = b.dependency("oci", .{
+        .target = b.graph.host,
+        .optimize = optimize,
+    });
+    const make_symlinks_exe = b.addExecutable(.{
+        .name = "make_symlinks",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/make_symlinks.zig"),
+            .target = b.graph.host,
+            .optimize = optimize,
+            .imports = &.{
+                .{
+                    .name = "oci",
+                    .module = oci_dep.module("oci"),
+                },
+            },
+        }),
+    });
+    const make_symlinks_run = b.addRunArtifact(make_symlinks_exe);
+    make_symlinks_run.addFileArg(bb_exe_dep.namedLazyPath("applets"));
+    const symlinks_zon = make_symlinks_run.addOutputFileArg("symlinks.zon");
+
+    const layer = manifest.addLayer(.{
+        .compression = .gzip_best,
+    });
+    layer.addFile(bb_exe_dep.artifact("busybox").getEmittedBin(), "bin/busybox");
+    layer.addSymlinkFile(symlinks_zon);
 }
