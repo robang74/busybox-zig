@@ -15,7 +15,6 @@
 
 const std = @import("std");
 const KConfig = @This();
-pub const baseline_windows = @import("baseline_windows.zon");
 
 pub const Index = u32;
 
@@ -1412,6 +1411,14 @@ pub const Result = struct {
 
     map: Map,
 
+    pub fn init(allocator: std.mem.Allocator) !@This() {
+        return .{ .map = try Map.init(allocator, &.{}, &.{}) };
+    }
+
+    pub fn put(self: *@This(), allocator: std.mem.Allocator, key: []const u8, value: OptValue) !void {
+        try self.map.put(allocator, key, value);
+    }
+
     pub fn get(self: @This(), key: []const u8) ?OptValue {
         return self.map.get(key);
     }
@@ -1477,136 +1484,13 @@ pub const AddOptionsError = error{
     InvalidUserInput,
 };
 
-pub fn parseZonConfig(allocator: std.mem.Allocator, source: [:0]const u8) !Options {
-    var diag: std.zon.parse.Diagnostics = undefined;
-    return std.zon.parse.fromSlice(Options, .{
-        .source = source,
-        .gpa = allocator,
-        .arena = allocator,
-        .diagnostics = &diag,
-    });
-}
-
-fn unquoteString(allocator: std.mem.Allocator, raw: []const u8) ![]const u8 {
-    if (raw.len >= 2 and raw[0] == '"' and raw[raw.len - 1] == '"') {
-        const inner = raw[1 .. raw.len - 1];
-        if (std.mem.indexOfScalar(u8, inner, '\\') == null) {
-            return inner;
-        }
-        var buf = try allocator.alloc(u8, inner.len);
-        var i: usize = 0;
-        var j: usize = 0;
-        while (i < inner.len) {
-            if (inner[i] == '\\' and i + 1 < inner.len) {
-                i += 1;
-                buf[j] = inner[i];
-            } else {
-                buf[j] = inner[i];
-            }
-            j += 1;
-            i += 1;
-        }
-        return buf[0..j];
-    }
-    return raw;
-}
-
-pub fn parseKConfigFile(self: @This(), allocator: std.mem.Allocator, source: []const u8, map: *Result.Map) !void {
-    var opt_types = std.StringHashMap(OptType).init(allocator);
-    defer opt_types.deinit();
-    try opt_types.ensureTotalCapacity(@intCast(self.options.len));
-    for (self.options) |opt| {
-        opt_types.putAssumeCapacity(opt.name, opt.type);
-    }
-
-    var lines = std.mem.splitScalar(u8, source, '\n');
-    while (lines.next()) |line| {
-        const trimmed = std.mem.trim(u8, line, " \t\r");
-        if (trimmed.len == 0) continue;
-
-        if (trimmed[0] == '#') {
-            var after_hash = trimmed[1..];
-            if (after_hash.len > 0 and after_hash[0] == ' ') after_hash = after_hash[1..];
-            if (std.mem.indexOf(u8, after_hash, " is not set")) |idx| {
-                var name = std.mem.trim(u8, after_hash[0..idx], " \t");
-                if (std.mem.startsWith(u8, name, "CONFIG_")) name = name["CONFIG_".len..];
-                if (name.len == 0) continue;
-
-                if (opt_types.get(name)) |opt_type| {
-                    switch (opt_type) {
-                        .BOOL => try map.put(allocator, name, .{ .BOOL = false }),
-                        .TRISTATE => try map.put(allocator, name, .{ .TRISTATE = .no }),
-                        .STRING => try map.put(allocator, name, .{ .STRING = "" }),
-                        .INT => try map.put(allocator, name, .{ .INT = 0 }),
-                        .HEX => try map.put(allocator, name, .{ .HEX = "" }),
-                    }
-                } else {
-                    try map.put(allocator, name, .{ .BOOL = false });
-                }
-            }
-            continue;
-        }
-
-        const eq_idx = std.mem.indexOfScalar(u8, trimmed, '=') orelse continue;
-        const key_raw = std.mem.trim(u8, trimmed[0..eq_idx], " \t");
-        const val_raw = std.mem.trim(u8, trimmed[eq_idx + 1 ..], " \t");
-
-        const name = if (std.mem.startsWith(u8, key_raw, "CONFIG_"))
-            key_raw["CONFIG_".len..]
-        else
-            key_raw;
-        if (name.len == 0) continue;
-
-        if (opt_types.get(name)) |opt_type| {
-            switch (opt_type) {
-                .BOOL => {
-                    const b_val = std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "1");
-                    try map.put(allocator, name, .{ .BOOL = b_val });
-                },
-                .TRISTATE => {
-                    const tri_val: @TypeOf(@as(OptValue, undefined).TRISTATE) =
-                        if (std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "m") or std.mem.eql(u8, val_raw, "1"))
-                            .yes
-                        else
-                            .no;
-                    try map.put(allocator, name, .{ .TRISTATE = tri_val });
-                },
-                .STRING => {
-                    const str = try unquoteString(allocator, val_raw);
-                    try map.put(allocator, name, .{ .STRING = str });
-                },
-                .INT => {
-                    const int_val = std.fmt.parseInt(i64, val_raw, 0) catch 0;
-                    try map.put(allocator, name, .{ .INT = int_val });
-                },
-                .HEX => {
-                    var hex_val = val_raw;
-                    if (std.mem.startsWith(u8, hex_val, "0x") or std.mem.startsWith(u8, hex_val, "0X")) {
-                        hex_val = hex_val[2..];
-                    }
-                    try map.put(allocator, name, .{ .HEX = hex_val });
-                },
-            }
-        } else {
-            if (std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "1")) {
-                try map.put(allocator, name, .{ .BOOL = true });
-            } else if (std.mem.eql(u8, val_raw, "n") or std.mem.eql(u8, val_raw, "0")) {
-                try map.put(allocator, name, .{ .BOOL = false });
-            } else if (val_raw.len >= 2 and val_raw[0] == '"' and val_raw[val_raw.len - 1] == '"') {
-                const str = try unquoteString(allocator, val_raw);
-                try map.put(allocator, name, .{ .STRING = str });
-            } else if (std.fmt.parseInt(i64, val_raw, 0)) |int_val| {
-                try map.put(allocator, name, .{ .INT = int_val });
-            } else |_| {
-                try map.put(allocator, name, .{ .STRING = val_raw });
-            }
-        }
-    }
-}
-
 /// Populates an active configuration map using `std.Build` options with sane defaults
-/// based on the selected target and prerequisite dependency constraints.
-pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget) AddOptionsError!Result {
+/// based on the provided baseline result and prerequisite dependency constraints.
+pub fn addOptions(
+    self: @This(),
+    b: *std.Build,
+    baseline: Result,
+) AddOptionsError!Result {
     const zon_config = b.option([]const u8, "kconfigzonfile", "load kconfig from a saved zon file");
     const dot_config = b.option([]const u8, "kconfigfile", "load kconfig from a saved .config file");
 
@@ -1616,7 +1500,7 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
         return error.InvalidUserInput;
     }
 
-    var map = try Result.Map.init(b.allocator, &.{}, &.{});
+    var map = baseline.map;
 
     if (zon_config) |kconfig| {
         const lazy_path: std.Build.LazyPath = if (std.fs.path.isAbsolute(kconfig))
@@ -1660,16 +1544,15 @@ pub fn addOptions(self: @This(), b: *std.Build, target: std.Build.ResolvedTarget
         };
     }
 
-    return try self.resolveDefaultOptions(b, target, &map);
+    return try self.resolveDefaultOptions(b, &map);
 }
 
-/// Evaluates options and applies target-specific defaults, user overrides, and dependency constraints.
-/// If `map` already contains options (from a loaded config file), those configured values are used,
+/// Evaluates options and applies defaults, user overrides, and dependency constraints.
+/// If `map` already contains options (from baseline overrides or a loaded config file), those configured values are used,
 /// while missing (partial) options receive their appropriate default values.
 pub fn resolveDefaultOptions(
     self: @This(),
     b: *std.Build,
-    target: std.Build.ResolvedTarget,
     map: *Result.Map,
 ) AddOptionsError!Result {
     var selected = std.StringHashMap(void).init(b.allocator);
@@ -1693,32 +1576,7 @@ pub fn resolveDefaultOptions(
         switch (option.type) {
             .BOOL => {
                 const user_override = b.option(bool, option.name, option.help);
-
-                // Sane defaults based on selected target and known multicall constraints
-                var baseline_default: bool = if (option.default) |d| d.BOOL else false;
-                if (std.mem.eql(u8, option.name, "PLATFORM_POSIX")) {
-                    baseline_default = target.result.os.tag != .windows;
-                } else if (std.mem.eql(u8, option.name, "PLATFORM_MINGW32")) {
-                    baseline_default = target.result.os.tag == .windows;
-                } else if (std.mem.eql(u8, option.name, "SELINUX") or
-                    std.mem.eql(u8, option.name, "TC") or
-                    std.mem.eql(u8, option.name, "FEATURE_NSLOOKUP_BIG"))
-                {
-                    baseline_default = false;
-                }
-
-                if (target.result.os.tag == .windows) {
-                    inline for (baseline_windows.add) |win_key| {
-                        if (std.mem.eql(u8, option.name, win_key)) {
-                            baseline_default = true;
-                        }
-                    }
-                    inline for (baseline_windows.remove) |win_key| {
-                        if (std.mem.eql(u8, option.name, win_key)) {
-                            baseline_default = false;
-                        }
-                    }
-                }
+                const baseline_default: bool = if (option.default) |d| d.BOOL else false;
 
                 const value = if (user_override) |val|
                     val
@@ -1819,6 +1677,133 @@ pub fn resolveDefaultOptions(
     return .{
         .map = map.*,
     };
+}
+
+pub fn parseZonConfig(allocator: std.mem.Allocator, source: [:0]const u8) !Options {
+    var diag: std.zon.parse.Diagnostics = undefined;
+    return std.zon.parse.fromSlice(Options, .{
+        .source = source,
+        .gpa = allocator,
+        .arena = allocator,
+        .diagnostics = &diag,
+    });
+}
+
+pub fn parseKConfigFile(self: @This(), allocator: std.mem.Allocator, source: []const u8, map: *Result.Map) !void {
+    var opt_types = std.StringHashMap(OptType).init(allocator);
+    defer opt_types.deinit();
+    try opt_types.ensureTotalCapacity(@intCast(self.options.len));
+    for (self.options) |opt| {
+        opt_types.putAssumeCapacity(opt.name, opt.type);
+    }
+
+    var lines = std.mem.splitScalar(u8, source, '\n');
+    while (lines.next()) |line| {
+        const trimmed = std.mem.trim(u8, line, " \t\r");
+        if (trimmed.len == 0) continue;
+
+        if (trimmed[0] == '#') {
+            var after_hash = trimmed[1..];
+            if (after_hash.len > 0 and after_hash[0] == ' ') after_hash = after_hash[1..];
+            if (std.mem.indexOf(u8, after_hash, " is not set")) |idx| {
+                var name = std.mem.trim(u8, after_hash[0..idx], " \t");
+                if (std.mem.startsWith(u8, name, "CONFIG_")) name = name["CONFIG_".len..];
+                if (name.len == 0) continue;
+
+                if (opt_types.get(name)) |opt_type| {
+                    switch (opt_type) {
+                        .BOOL => try map.put(allocator, name, .{ .BOOL = false }),
+                        .TRISTATE => try map.put(allocator, name, .{ .TRISTATE = .no }),
+                        .STRING => try map.put(allocator, name, .{ .STRING = "" }),
+                        .INT => try map.put(allocator, name, .{ .INT = 0 }),
+                        .HEX => try map.put(allocator, name, .{ .HEX = "" }),
+                    }
+                } else {
+                    try map.put(allocator, name, .{ .BOOL = false });
+                }
+            }
+            continue;
+        }
+
+        const eq_idx = std.mem.indexOfScalar(u8, trimmed, '=') orelse continue;
+        const key_raw = std.mem.trim(u8, trimmed[0..eq_idx], " \t");
+        const val_raw = std.mem.trim(u8, trimmed[eq_idx + 1 ..], " \t");
+
+        const name = if (std.mem.startsWith(u8, key_raw, "CONFIG_"))
+            key_raw["CONFIG_".len..]
+        else
+            key_raw;
+        if (name.len == 0) continue;
+
+        if (opt_types.get(name)) |opt_type| {
+            switch (opt_type) {
+                .BOOL => {
+                    const b_val = std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "1");
+                    try map.put(allocator, name, .{ .BOOL = b_val });
+                },
+                .TRISTATE => {
+                    const tri_val: @TypeOf(@as(OptValue, undefined).TRISTATE) =
+                        if (std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "m") or std.mem.eql(u8, val_raw, "1"))
+                            .yes
+                        else
+                            .no;
+                    try map.put(allocator, name, .{ .TRISTATE = tri_val });
+                },
+                .STRING => {
+                    const str = try unquoteString(allocator, val_raw);
+                    try map.put(allocator, name, .{ .STRING = str });
+                },
+                .INT => {
+                    const int_val = std.fmt.parseInt(i64, val_raw, 0) catch 0;
+                    try map.put(allocator, name, .{ .INT = int_val });
+                },
+                .HEX => {
+                    var hex_val = val_raw;
+                    if (std.mem.startsWith(u8, hex_val, "0x") or std.mem.startsWith(u8, hex_val, "0X")) {
+                        hex_val = hex_val[2..];
+                    }
+                    try map.put(allocator, name, .{ .HEX = hex_val });
+                },
+            }
+        } else {
+            if (std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "1")) {
+                try map.put(allocator, name, .{ .BOOL = true });
+            } else if (std.mem.eql(u8, val_raw, "n") or std.mem.eql(u8, val_raw, "0")) {
+                try map.put(allocator, name, .{ .BOOL = false });
+            } else if (val_raw.len >= 2 and val_raw[0] == '"' and val_raw[val_raw.len - 1] == '"') {
+                const str = try unquoteString(allocator, val_raw);
+                try map.put(allocator, name, .{ .STRING = str });
+            } else if (std.fmt.parseInt(i64, val_raw, 0)) |int_val| {
+                try map.put(allocator, name, .{ .INT = int_val });
+            } else |_| {
+                try map.put(allocator, name, .{ .STRING = val_raw });
+            }
+        }
+    }
+}
+
+fn unquoteString(allocator: std.mem.Allocator, raw: []const u8) ![]const u8 {
+    if (raw.len >= 2 and raw[0] == '"' and raw[raw.len - 1] == '"') {
+        const inner = raw[1 .. raw.len - 1];
+        if (std.mem.indexOfScalar(u8, inner, '\\') == null) {
+            return inner;
+        }
+        var buf = try allocator.alloc(u8, inner.len);
+        var i: usize = 0;
+        var j: usize = 0;
+        while (i < inner.len) {
+            if (inner[i] == '\\' and i + 1 < inner.len) {
+                i += 1;
+                buf[j] = inner[i];
+            } else {
+                buf[j] = inner[i];
+            }
+            j += 1;
+            i += 1;
+        }
+        return buf[0..j];
+    }
+    return raw;
 }
 
 test "KConfig default empty initialization" {

@@ -13,7 +13,8 @@
 const std = @import("std");
 const Build = std.Build;
 const LazyPath = Build.LazyPath;
-const KConfig = @import("src/KConfig.zig");
+const BBConfig = @import("src/BBConfig.zig");
+const KConfig = BBConfig.KConfig;
 const BB_VERSION = "1.38.0";
 
 pub const KConfigInstance = struct {
@@ -79,7 +80,7 @@ pub fn build(b: *Build) !void {
     b.getInstallStep().dependOn(headers);
 
     // Resolve active configuration map with sane defaults based on selected target and options
-    const config_result = try config.addOptions(b, target);
+    const config_result = try BBConfig.addOptions(b, config, target);
     const config_text = try config_result.toZon(b.allocator);
     const config_wf = b.addWriteFiles();
     const config_file = config_wf.add("Config.zon", config_text);

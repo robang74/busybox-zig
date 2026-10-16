@@ -1,0 +1,7 @@
+.{
+    .{ "FEATURE_NSLOOKUP_BIG", .{ .BOOL = false } },
+    .{ "PLATFORM_MINGW32", .{ .BOOL = false } },
+    .{ "PLATFORM_POSIX", .{ .BOOL = true } },
+    .{ "SELINUX", .{ .BOOL = false } },
+    .{ "TC", .{ .BOOL = false } },
+}
