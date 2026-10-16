@@ -673,6 +673,7 @@ pub const Wip = struct {
     gpa: std.mem.Allocator,
     io: std.Io = undefined,
     basedir: std.Io.Dir = undefined,
+    source_cb: ?SourceCallback = null,
     cfile_map: ?std.StringHashMap(std.ArrayList([]const u8)) = null,
     current_guard: ?[]const u8 = null,
     current_file: ?[]const u8 = null,
@@ -704,6 +705,36 @@ pub const Wip = struct {
         comment,
         finished,
     } = .init,
+
+    pub const SourceCallback = struct {
+        context: *anyopaque,
+        source_cb: *const fn (context: *anyopaque, wip: *Wip, source_path: []const u8) anyerror!void,
+
+        pub fn call(self: SourceCallback, wip: *Wip, source_path: []const u8) anyerror!void {
+            return self.source_cb(self.context, wip, source_path);
+        }
+
+        pub fn init(
+            context: anytype,
+            comptime func: anytype,
+        ) SourceCallback {
+            const Ptr = @TypeOf(context);
+            const gen = struct {
+                fn wrapper(c: *anyopaque, wip: *Wip, source_path: []const u8) anyerror!void {
+                    if (comptime Ptr == *anyopaque or Ptr == ?*anyopaque) {
+                        return func(c, wip, source_path);
+                    } else {
+                        const typed_ctx: Ptr = @ptrCast(@alignCast(c));
+                        return func(typed_ctx, wip, source_path);
+                    }
+                }
+            };
+            return .{
+                .context = @ptrCast(context),
+                .source_cb = gen.wrapper,
+            };
+        }
+    };
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, basedir: std.Io.Dir) Wip {
         return .{
@@ -1096,7 +1127,7 @@ pub const Wip = struct {
     };
 
     /// Feeds a chunk of Kconfig text (or file content) into the parser.
-    pub fn parseKconfigLine(self: *Wip, bytes: []const u8) ParseKConfigError!void {
+    pub fn parseKconfigLine(self: *Wip, bytes: []const u8) anyerror!void {
         if (self.state == .finished) return error.Finished;
         var split = std.mem.splitAny(u8, bytes, "\r\n");
 
@@ -1224,22 +1255,38 @@ pub const Wip = struct {
 
             // Handle 'if <condition>' ... 'endif'
             if (std.mem.startsWith(u8, trimmed_line, "if ")) {
+                try self.finishBlock();
                 const cond = std.mem.trim(u8, trimmed_line["if ".len..], &std.ascii.whitespace);
                 try self.if_stack.append(self.gpa, try self.gpa.dupe(u8, cond));
                 continue :line;
             }
 
             if (std.mem.eql(u8, line_no_comment, "endif") or std.mem.startsWith(u8, line_no_comment, "endif ")) {
+                try self.finishBlock();
                 if (self.if_stack.pop()) |popped| {
                     self.gpa.free(popped);
                 }
                 continue :line;
             }
 
-            // Ignored top-level directives
-            if (std.mem.startsWith(u8, trimmed_line, "source ") or
-                std.mem.startsWith(u8, trimmed_line, "mainmenu "))
+            // Handle 'source <path>'
+            if (std.mem.startsWith(u8, line_no_comment, "source") and
+                line_no_comment.len > "source".len and
+                (line_no_comment["source".len] == ' ' or line_no_comment["source".len] == '\t'))
             {
+                try self.finishBlock();
+                const rest = std.mem.trim(u8, line_no_comment["source".len..], &std.ascii.whitespace);
+                const source_path = try self.getId(rest);
+                defer self.gpa.free(source_path);
+                if (self.source_cb) |cb| {
+                    try cb.call(self, source_path);
+                    try self.finishBlock();
+                }
+                continue :line;
+            }
+
+            // Ignored top-level directives
+            if (std.mem.startsWith(u8, trimmed_line, "mainmenu ")) {
                 continue :line;
             }
 
@@ -1656,7 +1703,7 @@ pub const Wip = struct {
         try self.option_selects.append(self.gpa, try self.gpa.dupe(u8, clean_name));
     }
 
-    fn finishBlock(self: *Wip) ParseKConfigError!void {
+    pub fn finishBlock(self: *Wip) ParseKConfigError!void {
         if (self.state == .help) {
             if (self.option.name.len > 0) {
                 if (self.option.help.len > 0) self.gpa.free(self.option.help);
@@ -2081,4 +2128,78 @@ test "Wip deinit without finalize frees all resources" {
 
     try scanner.parseKconfigLine(partial_kconfig);
     // Deliberately do NOT call finalize(). defer scanner.deinit() will run.
+}
+
+test "Wip source callback handles nested source statements" {
+    const TestContext = struct {
+        sourced_paths: std.ArrayList([]const u8),
+        gpa: std.mem.Allocator,
+
+        pub fn onSource(self: *@This(), wip: *Wip, source_path: []const u8) anyerror!void {
+            try self.sourced_paths.append(self.gpa, try self.gpa.dupe(u8, source_path));
+
+            if (std.mem.eql(u8, source_path, "sub/Config.in")) {
+                const sub_kconfig =
+                    \\config SUB_OPT
+                    \\  bool "Sub Option"
+                    \\  default y
+                    \\  help
+                    \\    Option defined in sourced file.
+                ;
+                try wip.parseKconfigLine(sub_kconfig);
+            }
+        }
+    };
+
+    var test_ctx: TestContext = .{
+        .sourced_paths = .empty,
+        .gpa = std.testing.allocator,
+    };
+    defer {
+        for (test_ctx.sourced_paths.items) |p| std.testing.allocator.free(p);
+        test_ctx.sourced_paths.deinit(std.testing.allocator);
+    }
+
+    var scanner = Wip.init(std.testing.allocator, undefined, undefined);
+    defer scanner.deinit();
+    scanner.source_cb = Wip.SourceCallback.init(&test_ctx, TestContext.onSource);
+
+    const main_kconfig =
+        \\menu "Main Menu"
+        \\
+        \\config MAIN_OPT
+        \\  bool "Main Option"
+        \\  default y
+        \\
+        \\source "sub/Config.in" # comment after source
+        \\
+        \\config AFTER_OPT
+        \\  bool "After Option"
+        \\  default n
+        \\
+        \\endmenu
+    ;
+
+    try scanner.parseKconfigLine(main_kconfig);
+    const final_cfg = try scanner.finalize();
+    defer final_cfg.deinit(std.testing.allocator);
+
+    try std.testing.expectEqual(@as(usize, 1), test_ctx.sourced_paths.items.len);
+    try std.testing.expectEqualStrings("sub/Config.in", test_ctx.sourced_paths.items[0]);
+
+    try std.testing.expectEqual(@as(usize, 3), final_cfg.options.len);
+    var found_main = false;
+    var found_sub = false;
+    var found_after = false;
+    for (final_cfg.options) |opt| {
+        if (std.mem.eql(u8, opt.name, "MAIN_OPT")) found_main = true;
+        if (std.mem.eql(u8, opt.name, "SUB_OPT")) {
+            found_sub = true;
+            try std.testing.expectEqual(@as(?u32, 0), opt.menu);
+        }
+        if (std.mem.eql(u8, opt.name, "AFTER_OPT")) found_after = true;
+    }
+    try std.testing.expect(found_main);
+    try std.testing.expect(found_sub);
+    try std.testing.expect(found_after);
 }

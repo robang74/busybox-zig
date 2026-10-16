@@ -35,6 +35,22 @@
 #define STR(s)  STR1(s)
 
 
+#define busybox_trivial_usage NOUSAGE_STR \
+
+#define busybox_full_usage "" \
+
+#define unit_trivial_usage \
+       "" \
+
+#define unit_full_usage "\n\n" \
+       "Run the unit-test suite" \
+
+#define parse_trivial_usage \
+       "[-x] [-n MAXTOKENS] [-m MINTOKENS] [-d DELIMS] [-f FLAGS] FILE..." \
+
+#define parse_full_usage "\n\n" \
+       "	-x	Suppress output (for benchmarking)" \
+
 #define ar_trivial_usage \
        "x|p|t"IF_FEATURE_AR_CREATE("|r")" [-ov] ARCHIVE [FILE]..." \
 
@@ -438,150 +454,6 @@
      "\n	-K	Do not clear SUID bit" \
      "\n	-x FILE	Exclude FILEs" \
      "\n	-d DIR	Extract into DIR" \
-
-#define chvt_trivial_usage \
-       "N" \
-
-#define chvt_full_usage "\n\n" \
-       "Change the foreground virtual terminal to /dev/ttyN" \
-
-#define clear_trivial_usage \
-       "" \
-
-#define clear_full_usage "\n\n" \
-       "Clear screen" \
-
-#define deallocvt_trivial_usage \
-       "[N]" \
-
-#define deallocvt_full_usage "\n\n" \
-       "Deallocate unused virtual terminal /dev/ttyN" \
-
-#define dumpkmap_trivial_usage \
-       "> keymap" \
-
-#define dumpkmap_full_usage "\n\n" \
-       "Print a binary keyboard translation table to stdout" \
-
- \
-
-#define dumpkmap_example_usage \
-       "$ dumpkmap > keymap\n" \
-
-#define fgconsole_trivial_usage \
-	"" \
-
-#define fgconsole_full_usage "\n\n" \
-	"Get active console" \
-
-#define kbd_mode_trivial_usage \
-       "[-a|k|s|u] [-C TTY]" \
-
-#define kbd_mode_full_usage "\n\n" \
-       "Report or set VT console keyboard mode\n" \
-     "\n	-a	Default (ASCII)" \
-     "\n	-k	Medium-raw (keycode)" \
-     "\n	-s	Raw (scancode)" \
-     "\n	-u	Unicode (utf-8)" \
-     "\n	-C TTY	Affect TTY" \
-
-#define loadfont_trivial_usage \
-       "< font" \
-
-#define loadfont_full_usage "\n\n" \
-       "Load a console font from stdin" \
-
- \
-
-#define loadfont_example_usage \
-       "$ loadfont < /etc/i18n/fontname\n" \
-
-#define setfont_trivial_usage \
-       "[-m MAPFILE] [-C TTY] FILE" \
-
-#define setfont_full_usage "\n\n" \
-       "Load a console font\n" \
-     "\n	-m MAPFILE	Load console screen map" \
-     "\n	-C TTY		Affect TTY instead of /dev/tty" \
-
- \
-
-#define setfont_example_usage \
-       "$ setfont -m koi8-r /etc/i18n/fontname\n" \
-
-#define loadkmap_trivial_usage \
-       "< keymap" \
-
-#define loadkmap_full_usage "\n\n" \
-       "Load a binary keyboard translation table from stdin" \
-
- \
-
-#define loadkmap_example_usage \
-       "$ loadkmap < /etc/i18n/lang-keymap\n" \
-
-#define openvt_trivial_usage \
-       "[-c N] [-sw] [PROG ARGS]" \
-
-#define openvt_full_usage "\n\n" \
-       "Start PROG on a new virtual terminal\n" \
-     "\n	-c N	Use specified VT" \
-     "\n	-s	Switch to the VT" \
-     "\n	-w	Wait for PROG to exit" \
-
- \
-
-#define openvt_example_usage \
-       "openvt 2 /bin/ash\n" \
-
-#define reset_trivial_usage \
-       "" \
-
-#define reset_full_usage "\n\n" \
-       "Reset terminal (ESC codes) and termios (signals, buffering, echo)" \
-
-#define resize_trivial_usage \
-       "" \
-
-#define resize_full_usage "\n\n" \
-       "Resize the screen" \
-
-#define setconsole_trivial_usage \
-       "[-r] [DEVICE]" \
-
-#define setconsole_full_usage "\n\n" \
-       "Make writes to /dev/console appear on DEVICE (default: /dev/tty)." \
-   "\n""Does not redirect kernel log output or reads from /dev/console." \
-   "\n" \
-   "\n""	-r	Reset: writes to /dev/console go to kernel log tty(s)" \
-
-#define setkeycodes_trivial_usage \
-       "{ SCANCODE KEYCODE }..." \
-
-#define setkeycodes_full_usage "\n\n" \
-       "Modify kernel's scancode-to-keycode map,\n" \
-       "allowing unusual keyboards to generate usable keycodes.\n\n" \
-       "SCANCODE is either xx or e0xx (hexadecimal), KEYCODE is decimal." \
-
- \
-
-#define setkeycodes_example_usage \
-       "$ setkeycodes e030 127\n" \
-
-#define setlogcons_trivial_usage \
-       "[N]" \
-
-#define setlogcons_full_usage "\n\n" \
-       "Pin kernel output to VT console N. Default:0 (do not pin)" \
-
-#define showkey_trivial_usage \
-       "[-a | -k | -s]" \
-
-#define showkey_full_usage "\n\n" \
-       "Show keys pressed\n" \
-     "\n	-a	Display decimal/octal/hex values of the keys" \
-     "\n	-k	Display interpreted keycodes (default)" \
-     "\n	-s	Display raw scan-codes" \
 
 #define basename_trivial_usage \
        "FILE [SUFFIX] | -a FILE... | -s SUFFIX FILE..." \
@@ -2177,6 +2049,150 @@
 #define yes_full_usage "\n\n" \
        "Repeatedly print a line with STRING, or 'y'" \
 
+#define chvt_trivial_usage \
+       "N" \
+
+#define chvt_full_usage "\n\n" \
+       "Change the foreground virtual terminal to /dev/ttyN" \
+
+#define clear_trivial_usage \
+       "" \
+
+#define clear_full_usage "\n\n" \
+       "Clear screen" \
+
+#define deallocvt_trivial_usage \
+       "[N]" \
+
+#define deallocvt_full_usage "\n\n" \
+       "Deallocate unused virtual terminal /dev/ttyN" \
+
+#define dumpkmap_trivial_usage \
+       "> keymap" \
+
+#define dumpkmap_full_usage "\n\n" \
+       "Print a binary keyboard translation table to stdout" \
+
+ \
+
+#define dumpkmap_example_usage \
+       "$ dumpkmap > keymap\n" \
+
+#define fgconsole_trivial_usage \
+	"" \
+
+#define fgconsole_full_usage "\n\n" \
+	"Get active console" \
+
+#define kbd_mode_trivial_usage \
+       "[-a|k|s|u] [-C TTY]" \
+
+#define kbd_mode_full_usage "\n\n" \
+       "Report or set VT console keyboard mode\n" \
+     "\n	-a	Default (ASCII)" \
+     "\n	-k	Medium-raw (keycode)" \
+     "\n	-s	Raw (scancode)" \
+     "\n	-u	Unicode (utf-8)" \
+     "\n	-C TTY	Affect TTY" \
+
+#define loadfont_trivial_usage \
+       "< font" \
+
+#define loadfont_full_usage "\n\n" \
+       "Load a console font from stdin" \
+
+ \
+
+#define loadfont_example_usage \
+       "$ loadfont < /etc/i18n/fontname\n" \
+
+#define setfont_trivial_usage \
+       "[-m MAPFILE] [-C TTY] FILE" \
+
+#define setfont_full_usage "\n\n" \
+       "Load a console font\n" \
+     "\n	-m MAPFILE	Load console screen map" \
+     "\n	-C TTY		Affect TTY instead of /dev/tty" \
+
+ \
+
+#define setfont_example_usage \
+       "$ setfont -m koi8-r /etc/i18n/fontname\n" \
+
+#define loadkmap_trivial_usage \
+       "< keymap" \
+
+#define loadkmap_full_usage "\n\n" \
+       "Load a binary keyboard translation table from stdin" \
+
+ \
+
+#define loadkmap_example_usage \
+       "$ loadkmap < /etc/i18n/lang-keymap\n" \
+
+#define openvt_trivial_usage \
+       "[-c N] [-sw] [PROG ARGS]" \
+
+#define openvt_full_usage "\n\n" \
+       "Start PROG on a new virtual terminal\n" \
+     "\n	-c N	Use specified VT" \
+     "\n	-s	Switch to the VT" \
+     "\n	-w	Wait for PROG to exit" \
+
+ \
+
+#define openvt_example_usage \
+       "openvt 2 /bin/ash\n" \
+
+#define reset_trivial_usage \
+       "" \
+
+#define reset_full_usage "\n\n" \
+       "Reset terminal (ESC codes) and termios (signals, buffering, echo)" \
+
+#define resize_trivial_usage \
+       "" \
+
+#define resize_full_usage "\n\n" \
+       "Resize the screen" \
+
+#define setconsole_trivial_usage \
+       "[-r] [DEVICE]" \
+
+#define setconsole_full_usage "\n\n" \
+       "Make writes to /dev/console appear on DEVICE (default: /dev/tty)." \
+   "\n""Does not redirect kernel log output or reads from /dev/console." \
+   "\n" \
+   "\n""	-r	Reset: writes to /dev/console go to kernel log tty(s)" \
+
+#define setkeycodes_trivial_usage \
+       "{ SCANCODE KEYCODE }..." \
+
+#define setkeycodes_full_usage "\n\n" \
+       "Modify kernel's scancode-to-keycode map,\n" \
+       "allowing unusual keyboards to generate usable keycodes.\n\n" \
+       "SCANCODE is either xx or e0xx (hexadecimal), KEYCODE is decimal." \
+
+ \
+
+#define setkeycodes_example_usage \
+       "$ setkeycodes e030 127\n" \
+
+#define setlogcons_trivial_usage \
+       "[N]" \
+
+#define setlogcons_full_usage "\n\n" \
+       "Pin kernel output to VT console N. Default:0 (do not pin)" \
+
+#define showkey_trivial_usage \
+       "[-a | -k | -s]" \
+
+#define showkey_full_usage "\n\n" \
+       "Show keys pressed\n" \
+     "\n	-a	Display decimal/octal/hex values of the keys" \
+     "\n	-k	Display interpreted keycodes (default)" \
+     "\n	-s	Display raw scan-codes" \
+
 #define pipe_progress_trivial_usage NOUSAGE_STR \
 
 #define pipe_progress_full_usage "" \
@@ -2264,74 +2280,17 @@
        "$ which login\n" \
        "/bin/login\n" \
 
-#define chattr_trivial_usage \
-       "[-R] [-v VERSION] [-p PROJID] [-+=AacDdijsStTu] FILE..." \
+#define nuke_trivial_usage \
+       "DIR..." \
 
-#define chattr_full_usage "\n\n" \
-       "Change ext2 file attributes\n" \
-     "\n	-R	Recurse" \
-     "\n	-v NUM	Set version/generation number" \
-     "\n	-p NUM	Set project number" \
-     "\nModifiers:" \
-     "\n	-,+,=	Remove/add/set attributes" \
-     "\nAttributes:" \
-     "\n	A	No atime" \
-     "\n	a	Append only" \
-     "\n	C	No copy-on-write" \
-     "\n	c	Compressed" \
-     "\n	D	Synchronous dir updates" \
-     "\n	d	Don't backup with dump" \
-     "\n	E	Encrypted" \
-     "\n	e	File uses extents" \
-     "\n	F	Case-insensitive dir" \
-     "\n	I	Indexed dir" \
-     "\n	i	Immutable" \
-     "\n	j	Write data to journal first" \
-     "\n	N	File is stored in inode" \
-     "\n	P	Hierarchical project ID dir" \
-     "\n	S	Synchronous file updates" \
-     "\n	s	Zero storage when deleted" \
-     "\n	T	Top of dir hierarchy" \
-     "\n	t	Don't tail-merge with other files" \
-     "\n	u	Allow undelete" \
-     "\n	V	Verity" \
+#define nuke_full_usage "\n\n" \
+       "Remove DIRs" \
 
-#define fsck_trivial_usage \
-       "[-ANPRTV] [-t FSTYPE] [FS_OPTS] [BLOCKDEV]..." \
+#define resume_trivial_usage \
+       "BLOCKDEV [OFFSET]" \
 
-#define fsck_full_usage "\n\n" \
-       "Check and repair filesystems\n" \
-     "\n	-A	Walk /etc/fstab and check all filesystems" \
-     "\n	-N	Don't execute, just show what would be done" \
-     "\n	-P	With -A, check filesystems in parallel" \
-     "\n	-R	With -A, skip the root filesystem" \
-     "\n	-T	Don't show title on startup" \
-     "\n	-V	Verbose" \
-     "\n	-t TYPE	List of filesystem types to check" \
-
-#define lsattr_trivial_usage \
-       "[-Radlpv] [FILE]..." \
-
-#define lsattr_full_usage "\n\n" \
-       "List ext2 file attributes\n" \
-     "\n	-R	Recurse" \
-     "\n	-a	Include names starting with ." \
-     "\n	-d	List directory names, not contents" \
-     "\n	-l	List long flag names" \
-     "\n	-p	List project ID" \
-     "\n	-v	List version/generation number" \
-
-#define tune2fs_trivial_usage \
-       "[-c MAX_MOUNT_COUNT] " \
-       "[-i DAYS] " \
-       "[-C MOUNT_COUNT] " \
-       "[-L LABEL] " \
-       "BLOCKDEV" \
-
- \
-
-#define tune2fs_full_usage "\n\n" \
-       "Adjust filesystem options on ext[23] filesystems" \
+#define resume_full_usage "\n" \
+   "\n""Restore system state from 'suspend-to-disk' data in BLOCKDEV" \
 
 #define awk_trivial_usage \
        "[OPTIONS] [AWK_PROGRAM] [FILE]..." \
@@ -2842,34 +2801,6 @@
 	"	::shutdown:/bin/umount -a -r\n" \
 	"	::shutdown:/sbin/swapoff -a\n" \
 
-#define nuke_trivial_usage \
-       "DIR..." \
-
-#define nuke_full_usage "\n\n" \
-       "Remove DIRs" \
-
-#define resume_trivial_usage \
-       "BLOCKDEV [OFFSET]" \
-
-#define resume_full_usage "\n" \
-   "\n""Restore system state from 'suspend-to-disk' data in BLOCKDEV" \
-
-#define busybox_trivial_usage NOUSAGE_STR \
-
-#define busybox_full_usage "" \
-
-#define unit_trivial_usage \
-       "" \
-
-#define unit_full_usage "\n\n" \
-       "Run the unit-test suite" \
-
-#define parse_trivial_usage \
-       "[-x] [-n MAXTOKENS] [-m MINTOKENS] [-d DELIMS] [-f FLAGS] FILE..." \
-
-#define parse_full_usage "\n\n" \
-       "	-x	Suppress output (for benchmarking)" \
-
 #define add_shell_trivial_usage \
        "SHELL..." \
 
@@ -3006,88 +2937,1201 @@
        "Lock a virtual terminal. A password is required to unlock.\n" \
      "\n	-a	Lock all VTs" \
 
-#define makemime_trivial_usage \
-       "[OPTIONS] [FILE]..." \
+#define chattr_trivial_usage \
+       "[-R] [-v VERSION] [-p PROJID] [-+=AacDdijsStTu] FILE..." \
 
-#define makemime_full_usage "\n\n" \
-       "Create multipart MIME-encoded message from FILEs\n" \
-     "\n	-o FILE	Output. Default: stdout" \
-     "\n	-a HDR	Add header(s). Examples:" \
-     "\n		\"From: user@host.org\", \"Date: `date -R`\"" \
-     "\n	-c CT	Content type. Default: application/octet-stream" \
-     "\n	-C CS	Charset. Default: " CONFIG_FEATURE_MIME_CHARSET \
-     "\n" \
-     "\nOther options are silently ignored" \
+#define chattr_full_usage "\n\n" \
+       "Change ext2 file attributes\n" \
+     "\n	-R	Recurse" \
+     "\n	-v NUM	Set version/generation number" \
+     "\n	-p NUM	Set project number" \
+     "\nModifiers:" \
+     "\n	-,+,=	Remove/add/set attributes" \
+     "\nAttributes:" \
+     "\n	A	No atime" \
+     "\n	a	Append only" \
+     "\n	C	No copy-on-write" \
+     "\n	c	Compressed" \
+     "\n	D	Synchronous dir updates" \
+     "\n	d	Don't backup with dump" \
+     "\n	E	Encrypted" \
+     "\n	e	File uses extents" \
+     "\n	F	Case-insensitive dir" \
+     "\n	I	Indexed dir" \
+     "\n	i	Immutable" \
+     "\n	j	Write data to journal first" \
+     "\n	N	File is stored in inode" \
+     "\n	P	Hierarchical project ID dir" \
+     "\n	S	Synchronous file updates" \
+     "\n	s	Zero storage when deleted" \
+     "\n	T	Top of dir hierarchy" \
+     "\n	t	Don't tail-merge with other files" \
+     "\n	u	Allow undelete" \
+     "\n	V	Verity" \
 
-#define popmaildir_trivial_usage \
-       "[OPTIONS] MAILDIR [CONN_HELPER ARGS]" \
+#define fsck_trivial_usage \
+       "[-ANPRTV] [-t FSTYPE] [FS_OPTS] [BLOCKDEV]..." \
 
-#define popmaildir_full_usage "\n\n" \
-       "Fetch content of remote mailbox to local maildir\n" \
-     "\n	-s		Skip authorization" \
-     "\n	-T		Get messages with TOP instead of RETR" \
-     "\n	-k		Keep retrieved messages on the server" \
-     "\n	-t SEC		Network timeout" \
-	IF_FEATURE_POPMAILDIR_DELIVERY( \
-     "\n	-F 'PROG ARGS'	Filter program (may be repeated)" \
-     "\n	-M 'PROG ARGS'	Delivery program" \
-	) \
-     "\n" \
-     "\nFetch from plain POP3 server:" \
-     "\npopmaildir -k DIR nc pop3.server.com 110 <user_and_pass.txt" \
-     "\nFetch from SSLed POP3 server and delete fetched emails:" \
-     "\npopmaildir DIR -- openssl s_client -quiet -connect pop3.server.com:995 <user_and_pass.txt" \
+#define fsck_full_usage "\n\n" \
+       "Check and repair filesystems\n" \
+     "\n	-A	Walk /etc/fstab and check all filesystems" \
+     "\n	-N	Don't execute, just show what would be done" \
+     "\n	-P	With -A, check filesystems in parallel" \
+     "\n	-R	With -A, skip the root filesystem" \
+     "\n	-T	Don't show title on startup" \
+     "\n	-V	Verbose" \
+     "\n	-t TYPE	List of filesystem types to check" \
+
+#define lsattr_trivial_usage \
+       "[-Radlpv] [FILE]..." \
+
+#define lsattr_full_usage "\n\n" \
+       "List ext2 file attributes\n" \
+     "\n	-R	Recurse" \
+     "\n	-a	Include names starting with ." \
+     "\n	-d	List directory names, not contents" \
+     "\n	-l	List long flag names" \
+     "\n	-p	List project ID" \
+     "\n	-v	List version/generation number" \
+
+#define tune2fs_trivial_usage \
+       "[-c MAX_MOUNT_COUNT] " \
+       "[-i DAYS] " \
+       "[-C MOUNT_COUNT] " \
+       "[-L LABEL] " \
+       "BLOCKDEV" \
 
  \
 
-#define popmaildir_example_usage \
-       "$ popmaildir -k ~/Maildir -- nc pop.drvv.ru 110 [<password_file]\n" \
-       "$ popmaildir ~/Maildir -- openssl s_client -quiet -connect pop.gmail.com:995 [<password_file]\n" \
+#define tune2fs_full_usage "\n\n" \
+       "Adjust filesystem options on ext[23] filesystems" \
 
-#define reformime_trivial_usage \
+#if !ENABLE_MODPROBE_SMALL \
+
+#define depmod_trivial_usage "[-n] [-b BASE] [VERSION] [MODFILES]..." \
+
+#define depmod_full_usage "\n\n" \
+       "Generate modules.dep, alias, and symbols files" \
+     "\n" \
+     "\n	-b BASE	Use BASE/lib/modules/VERSION" \
+     "\n	-n	Dry run: print files to stdout" \
+
+#endif \
+
+#if !ENABLE_MODPROBE_SMALL \
+
+#define insmod_trivial_usage \
+	IF_FEATURE_2_4_MODULES("[-fkvqLx] MODULE") \
+	IF_NOT_FEATURE_2_4_MODULES("FILE") \
+	IF_FEATURE_CMDLINE_MODULE_OPTIONS(" [SYMBOL=VALUE]...") \
+
+#define insmod_full_usage "\n\n" \
+       "Load kernel module" \
+	IF_FEATURE_2_4_MODULES( "\n" \
+     "\n	-f	Force module to load into the wrong kernel version" \
+     "\n	-k	Make module autoclean-able" \
+     "\n	-v	Verbose" \
+     "\n	-q	Quiet" \
+     "\n	-L	Lock: prevent simultaneous loads" \
+	IF_FEATURE_INSMOD_LOAD_MAP( \
+     "\n	-m	Output load map to stdout" \
+	) \
+     "\n	-x	Don't export externs" \
+	) \
+
+#endif \
+
+#if !ENABLE_MODPROBE_SMALL \
+
+#define lsmod_trivial_usage \
+       "" \
+
+#define lsmod_full_usage "\n\n" \
+       "List loaded kernel modules" \
+
+#endif \
+
+#define modinfo_trivial_usage \
+       "[-adlpn0] [-F keyword] MODULE" \
+
+#define modinfo_full_usage "\n\n" \
+       "	-a		Shortcut for '-F author'" \
+     "\n	-d		Shortcut for '-F description'" \
+     "\n	-l		Shortcut for '-F license'" \
+     "\n	-p		Shortcut for '-F parm'" \
+     "\n	-F keyword	Keyword to look for" \
+     "\n	-0		NUL terminated output" \
+
+#define modinfo_example_usage \
+       "$ modinfo -F vermagic loop\n" \
+
+#if ENABLE_MODPROBE_SMALL \
+
+#define lsmod_trivial_usage \
+       "" \
+
+#define lsmod_full_usage "\n\n" \
+       "List loaded kernel modules" \
+
+#endif \
+
+#if ENABLE_MODPROBE_SMALL \
+
+#define depmod_trivial_usage "[-n]" \
+
+#define depmod_full_usage "\n\n" \
+       "Generate modules.dep.bb" \
+     "\n" \
+     "\n	-n	Dry run: print file to stdout" \
+
+#define insmod_trivial_usage \
+	"FILE" IF_FEATURE_CMDLINE_MODULE_OPTIONS(" [SYMBOL=VALUE]...") \
+
+#define insmod_full_usage "\n\n" \
+       "Load kernel module" \
+
+#define rmmod_trivial_usage \
+       "MODULE..." \
+
+#define rmmod_full_usage "\n\n" \
+       "Unload kernel modules" \
+
+#define modprobe_trivial_usage \
+	"[-rq] MODULE" IF_FEATURE_CMDLINE_MODULE_OPTIONS(" [SYMBOL=VALUE]...") \
+
+#define modprobe_full_usage "\n\n" \
+       "	-r	Remove MODULE" \
+     "\n	-q	Quiet" \
+
+#endif \
+
+#if !ENABLE_MODPROBE_SMALL \
+
+#define modprobe_notes_usage \
+	"modprobe can (un)load a stack of modules, passing each module options (when\n" \
+	"loading). modprobe uses a configuration file to determine what option(s) to\n" \
+	"pass each module it loads.\n" \
+	"\n" \
+	"The configuration file is searched (in this order):\n" \
+	"\n" \
+	"    /etc/modprobe.conf (2.6 only)\n" \
+	"    /etc/modules.conf\n" \
+	"    /etc/conf.modules (deprecated)\n" \
+	"\n" \
+	"They all have the same syntax (see below). If none is present, it is\n" \
+	"_not_ an error; each loaded module is then expected to load without\n" \
+	"options. Once a file is found, the others are tested for.\n" \
+	"\n" \
+	"/etc/modules.conf entry format:\n" \
+	"\n" \
+	"  alias <alias_name> <mod_name>\n" \
+	"    Makes it possible to modprobe alias_name, when there is no such module.\n" \
+	"    It makes sense if your mod_name is long, or you want a more representative\n" \
+	"    name for that module (eg. 'scsi' in place of 'aha7xxx').\n" \
+	"    This makes it also possible to use a different set of options (below) for\n" \
+	"    the module and the alias.\n" \
+	"    A module can be aliased more than once.\n" \
+	"\n" \
+	"  options <mod_name|alias_name> <symbol=value...>\n" \
+	"    When loading module mod_name (or the module aliased by alias_name), pass\n" \
+	"    the \"symbol=value\" pairs as option to that module.\n" \
+	"\n" \
+	"Sample /etc/modules.conf file:\n" \
+	"\n" \
+	"  options tulip irq=3\n" \
+	"  alias tulip tulip2\n" \
+	"  options tulip2 irq=4 io=0x308\n" \
+	"\n" \
+	"Other functionality offered by 'classic' modprobe is not available in\n" \
+	"this implementation.\n" \
+	"\n" \
+	"If module options are present both in the config file, and on the command line,\n" \
+	"then the options from the command line will be passed to the module _after_\n" \
+	"the options from the config file. That way, you can have defaults in the config\n" \
+	"file, and override them for a specific usage from the command line.\n" \
+
+#define modprobe_example_usage \
+       "(with the above /etc/modules.conf):\n\n" \
+       "$ modprobe tulip\n" \
+       "   will load the module 'tulip' with default option 'irq=3'\n\n" \
+       "$ modprobe tulip irq=5\n" \
+       "   will load the module 'tulip' with option 'irq=5', thus overriding the default\n\n" \
+       "$ modprobe tulip2\n" \
+       "   will load the module 'tulip' with default options 'irq=4 io=0x308',\n" \
+       "   which are the default for alias 'tulip2'\n\n" \
+       "$ modprobe tulip2 irq=8\n" \
+       "   will load the module 'tulip' with default options 'irq=4 io=0x308 irq=8',\n" \
+       "   which are the default for alias 'tulip2' overridden by the option 'irq=8'\n\n" \
+       "   from the command line\n\n" \
+       "$ modprobe tulip2 irq=2 io=0x210\n" \
+       "   will load the module 'tulip' with default options 'irq=4 io=0x308 irq=4 io=0x210',\n" \
+       "   which are the default for alias 'tulip2' overridden by the options 'irq=2 io=0x210'\n\n" \
+       "   from the command line\n" \
+
+ \
+
+#define modprobe_trivial_usage \
+	"[-alrqvsD" IF_FEATURE_MODPROBE_BLACKLIST("b") "]" \
+	" MODULE" IF_FEATURE_CMDLINE_MODULE_OPTIONS(" [SYMBOL=VALUE]...") \
+
+#define modprobe_full_usage "\n\n" \
+       "	-a	Load multiple MODULEs" \
+     "\n	-l	List (MODULE is a pattern)" \
+     "\n	-r	Remove MODULE (stacks) or do autoclean" \
+     "\n	-q	Quiet" \
+     "\n	-v	Verbose" \
+     "\n	-s	Log to syslog" \
+     "\n	-D	Show dependencies" \
+	IF_FEATURE_MODPROBE_BLACKLIST( \
+     "\n	-b	Apply blacklist to module names too" \
+	) \
+
+#endif /* !ENABLE_MODPROBE_SMALL */ \
+
+#if !ENABLE_MODPROBE_SMALL \
+
+#define rmmod_trivial_usage \
+       "[-wfa] [MODULE]..." \
+
+#define rmmod_full_usage "\n\n" \
+       "Unload kernel modules\n" \
+     "\n	-w	Wait until the module is no longer used" \
+     "\n	-f	Force unload" \
+     "\n	-a	Remove all unused modules (recursively)" \
+
+#define rmmod_example_usage \
+       "$ rmmod tulip\n" \
+
+#endif \
+
+#define acpid_trivial_usage \
+       "[-df] [-c CONFDIR] [-l LOGFILE] [-a ACTIONFILE] [-M MAPFILE] [-e PROC_EVENT_FILE] [-p PIDFILE]" \
+
+#define acpid_full_usage "\n\n" \
+       "Listen to ACPI events and spawn specific helpers on event arrival\n" \
+     "\n	-d	Log to stderr, not log file (implies -f)" \
+     "\n	-f	Run in foreground" \
+     "\n	-c DIR	Config directory [/etc/acpi]" \
+     "\n	-e FILE	/proc event file [/proc/acpi/event]" \
+     "\n	-l FILE	Log file [/var/log/acpid.log]" \
+	IF_FEATURE_PIDFILE( \
+     "\n	-p FILE	Pid file [" CONFIG_PID_FILE_PATH "/acpid.pid]" \
+	) \
+     "\n	-a FILE	Action file [/etc/acpid.conf]" \
+     "\n	-M FILE Map file [/etc/acpi.map]" \
+	IF_FEATURE_ACPID_COMPAT( \
+     "\n\nAccept and ignore compatibility options -g -m -s -S -v" \
+	) \
+
+ \
+
+#define acpid_example_usage \
+       "Without -e option, acpid uses all /dev/input/event* files\n" \
+       "# acpid\n" \
+       "# acpid -l /var/log/my-acpi-log\n" \
+       "# acpid -e /proc/acpi/event\n" \
+
+#define blkdiscard_trivial_usage \
+       "[-o OFS] [-l LEN] [-s] DEVICE" \
+
+#define blkdiscard_full_usage "\n\n" \
+       "Discard sectors on DEVICE\n" \
+     "\n	-o OFS	Byte offset into device" \
+     "\n	-l LEN	Number of bytes to discard" \
+     "\n	-s	Perform a secure discard" \
+
+ \
+
+#define blkdiscard_example_usage \
+	"$ blkdiscard -o 0 -l 1G /dev/sdb" \
+
+#define blkid_trivial_usage \
+       "[BLOCKDEV]..." \
+
+#define blkid_full_usage "\n\n" \
+       "Print UUIDs of all filesystems" \
+
+#define blockdev_trivial_usage \
+	"OPTION BLOCKDEV" \
+
+#define blockdev_full_usage "\n\n" \
+       "	--setro		Set ro" \
+     "\n	--setrw		Set rw" \
+     "\n	--getro		Get ro" \
+     "\n	--getss		Get sector size" \
+     "\n	--getbsz	Get block size" \
+     "\n	--setbsz BYTES	Set block size" \
+     "\n	--getsz		Get device size in 512-byte sectors" \
+     "\n	--getsize64	Get device size in bytes" \
+     "\n	--getra		Get readahead in 512-byte sectors" \
+     "\n	--setra SECTORS	Set readahead" \
+     "\n	--flushbufs	Flush buffers" \
+     "\n	--rereadpt	Reread partition table" \
+
+#define cal_trivial_usage \
+       "[-jmy] [[MONTH] YEAR]" \
+
+#define cal_full_usage "\n\n" \
+       "Display a calendar\n" \
+     "\n	-j	Use julian dates" \
+     "\n	-m	Week starts on Monday" \
+     "\n	-y	Display the entire year" \
+
+#define chrt_trivial_usage \
+       "-m | [-rfobi] { -p [PRIO] PID | PRIO PROG ARGS }" \
+
+#define chrt_full_usage "\n\n" \
+       "Change scheduling priority and class (default RR) for a process\n" \
+     "\n	-m	Show min/max priorities" \
+     "\n	-p	Operate on PID" \
+     "\n	-r	Set SCHED_RR class" \
+     "\n	-f	Set SCHED_FIFO class" \
+     "\n	-o	Set SCHED_OTHER class" \
+     "\n	-b	Set SCHED_BATCH class" \
+     "\n	-i	Set SCHED_IDLE class" \
+
+ \
+
+#define chrt_example_usage \
+       "$ chrt -r 4 sleep 900; x=$!\n" \
+       "$ chrt -f -p 3 $x\n" \
+       "You need CAP_SYS_NICE privileges to set scheduling attributes of a process" \
+
+#define dmesg_trivial_usage \
+       "[-cr] [-n LEVEL] [-s SIZE]" \
+
+#define dmesg_full_usage "\n\n" \
+       "Print or control the kernel ring buffer\n" \
+     "\n	-c		Clear ring buffer after printing" \
+     "\n	-n LEVEL	Set console logging level" \
+     "\n	-s SIZE		Buffer size" \
+     "\n	-r		Print raw message buffer" \
+
+#define eject_trivial_usage \
+       IF_FEATURE_EJECT_SCSI("[-s] ") "[-t] [-T] [DEVICE]" \
+
+#define eject_full_usage "\n\n" \
+       "Eject DEVICE or default /dev/cdrom\n" \
+	IF_FEATURE_EJECT_SCSI( \
+     "\n	-s	SCSI device" \
+	) \
+     "\n	-t	Close tray" \
+     "\n	-T	Open/close tray (toggle)" \
+
+#define fallocate_trivial_usage \
+       "[-o OFS] -l LEN FILE" \
+
+#define fallocate_full_usage "\n\n" \
+	"Preallocate space for FILE\n" \
+     "\n	-o OFS	Offset of range" \
+     "\n	-l LEN	Length of range" \
+
+#define fatattr_trivial_usage \
+       "[-+rhsvda] FILE..." \
+
+#define fatattr_full_usage "\n\n" \
+       "Change file attributes on FAT filesystem\n" \
+     "\n	-	Clear attributes" \
+     "\n	+	Set attributes" \
+     "\n	r	Read only" \
+     "\n	h	Hidden" \
+     "\n	s	System" \
+     "\n	v	Volume label" \
+     "\n	d	Directory" \
+     "\n	a	Archive" \
+
+#define fbset_trivial_usage \
+       "[OPTIONS] [MODE]" \
+
+#define fbset_full_usage "\n\n" \
+       "Show and modify frame buffer settings" \
+
+ \
+
+#define fbset_example_usage \
+       "$ fbset\n" \
+       "mode \"1024x768-76\"\n" \
+       "	# D: 78.653 MHz, H: 59.949 kHz, V: 75.694 Hz\n" \
+       "	geometry 1024 768 1024 768 16\n" \
+       "	timings 12714 128 32 16 4 128 4\n" \
+       "	accel false\n" \
+       "	rgba 5/11,6/5,5/0,0/0\n" \
+       "endmode\n" \
+
+#define fdformat_trivial_usage \
+       "[-n] DEVICE" \
+
+#define fdformat_full_usage "\n\n" \
+       "Format floppy disk\n" \
+     "\n	-n	Don't verify after format" \
+
+#define fdisk_trivial_usage \
+       "[-ul" IF_FEATURE_FDISK_BLKSIZE("s") "] " \
+       "[-C CYLINDERS] [-H HEADS] [-S SECTORS] [-b SSZ] [-t PARTTYPE] DISK" \
+
+#define fdisk_full_usage "\n\n" \
+       "Change partition table\n" \
+     "\n	-u		Start and End are in sectors (instead of cylinders)" \
+     "\n	-l		Show partition table for each DISK, then exit" \
+	IF_FEATURE_FDISK_BLKSIZE( \
+     "\n	-s		Show sizes in kb for each DISK, then exit" \
+	) \
+     "\n	-b 2048		(for certain MO disks) use 2048-byte sectors" \
+     "\n	-T PARTTYPE	Force 'dos' partition if 'gpt' also present" \
+     "\n	-C CYLINDERS	Set number of cylinders/heads/sectors" \
+     "\n	-H HEADS	Typically 255" \
+     "\n	-S SECTORS	Typically 63" \
+
+#define findfs_trivial_usage \
+       "LABEL=label | UUID=uuid" \
+
+#define findfs_full_usage "\n\n" \
+       "Find filesystem device based on label or UUID" \
+
+ \
+
+#define findfs_example_usage \
+       "$ findfs LABEL=MyDevice" \
+
+#define flock_trivial_usage \
+       "[-sxun] FD | { FILE [-c] PROG ARGS }" \
+
+#define flock_full_usage "\n\n" \
+       "[Un]lock file descriptor, or lock FILE, run PROG\n" \
+     "\n	-s	Shared lock" \
+     "\n	-x	Exclusive lock (default)" \
+     "\n	-u	Unlock FD" \
+     "\n	-n	Fail rather than wait" \
+
+#define freeramdisk_trivial_usage \
+       "DEVICE" \
+
+#define freeramdisk_full_usage "\n\n" \
+       "Free all memory used by the specified ramdisk" \
+
+ \
+
+#define freeramdisk_example_usage \
+       "$ freeramdisk /dev/ram2\n" \
+
+ \
+
+#define fdflush_trivial_usage \
+       "DEVICE" \
+
+#define fdflush_full_usage "\n\n" \
+       "Force floppy disk drive to detect disk change" \
+
+#define fsck_minix_trivial_usage \
+       "[-larvsmf] BLOCKDEV" \
+
+#define fsck_minix_full_usage "\n\n" \
+       "Check MINIX filesystem\n" \
+     "\n	-l	List all filenames" \
+     "\n	-r	Perform interactive repairs" \
+     "\n	-a	Perform automatic repairs" \
+     "\n	-v	Verbose" \
+     "\n	-s	Output superblock information" \
+     "\n	-m	Show \"mode not cleared\" warnings" \
+     "\n	-f	Force file system check" \
+
+#define fsfreeze_trivial_usage \
+       "--[un]freeze MOUNTPOINT" \
+
+#define fsfreeze_full_usage "\n\n" \
+	"Flush and halt writes to MOUNTPOINT" \
+
+#define fstrim_trivial_usage \
+       "[OPTIONS] MOUNTPOINT" \
+
+#define fstrim_full_usage "\n\n" \
+       "	-o OFFSET	Offset in bytes to discard from" \
+     "\n	-l LEN		Bytes to discard" \
+     "\n	-m MIN		Minimum extent length" \
+     "\n	-v		Print number of discarded bytes" \
+
+#define getopt_trivial_usage \
+       "[OPTIONS] [--] OPTSTRING PARAMS" \
+
+#define getopt_full_usage "\n\n" \
+	IF_FEATURE_GETOPT_LONG( \
+       "	-a		Allow long options starting with single -\n" \
+       "	-l LOPT[,...]	Long options to recognize\n" \
+	) \
+       "	-n PROGNAME	The name under which errors are reported" \
+     "\n	-o OPTSTRING	Short options to recognize" \
+     "\n	-q		No error messages on unrecognized options" \
+     "\n	-Q		No normal output" \
+     "\n	-s SHELL	Set shell quoting conventions" \
+     "\n	-T		Version test (exits with 4)" \
+     "\n	-u		Don't quote output" \
+	IF_FEATURE_GETOPT_LONG( /* example uses -l, needs FEATURE_GETOPT_LONG */ \
+     "\n" \
+     "\nExample:" \
+     "\n" \
+     "\nO=`getopt -l bb: -- ab:c:: \"$@\"` || exit 1" \
+     "\neval set -- \"$O\"" \
+     "\nwhile true; do" \
+     "\n	case \"$1\" in" \
+     "\n	-a)	echo A; shift;;" \
+     "\n	-b|--bb) echo \"B:'$2'\"; shift 2;;" \
+     "\n	-c)	case \"$2\" in" \
+     "\n		\"\")	echo C; shift 2;;" \
+     "\n		*)	echo \"C:'$2'\"; shift 2;;" \
+     "\n		esac;;" \
+     "\n	--)	shift; break;;" \
+     "\n	*)	echo Error; exit 1;;" \
+     "\n	esac" \
+     "\ndone" \
+	) \
+
+ \
+
+#define getopt_example_usage \
+       "$ cat getopt.test\n" \
+       "#!/bin/sh\n" \
+       "GETOPT=`getopt -o ab:c:: --long a-long,b-long:,c-long:: \\\n" \
+       "       -n 'example.busybox' -- \"$@\"`\n" \
+       "if [ $? != 0 ]; then exit 1; fi\n" \
+       "eval set -- \"$GETOPT\"\n" \
+       "while true; do\n" \
+       " case $1 in\n" \
+       "   -a|--a-long) echo \"Option a\"; shift;;\n" \
+       "   -b|--b-long) echo \"Option b, argument '$2'\"; shift 2;;\n" \
+       "   -c|--c-long)\n" \
+       "     case \"$2\" in\n" \
+       "       \"\") echo \"Option c, no argument\"; shift 2;;\n" \
+       "       *)  echo \"Option c, argument '$2'\"; shift 2;;\n" \
+       "     esac;;\n" \
+       "   --) shift; break;;\n" \
+       "   *) echo \"Internal error!\"; exit 1;;\n" \
+       " esac\n" \
+       "done\n" \
+
+#define hexdump_trivial_usage \
+       "[-bcdoxCv] [-e FMT] [-f FMT_FILE] [-n LEN] [-s OFS] [FILE]..." \
+
+#define hexdump_full_usage "\n\n" \
+       "Display FILEs (or stdin) in a user specified format\n" \
+     "\n	-b		1-byte octal display" \
+     "\n	-c		1-byte character display" \
+     "\n	-d		2-byte decimal display" \
+     "\n	-o		2-byte octal display" \
+     "\n	-x		2-byte hex display" \
+     "\n	-C		hex+ASCII 16 bytes per line" \
+     "\n	-v		Show all (no dup folding)" \
+     "\n	-e FORMAT_STR	Example: '16/1 \"%02x|\"\"\\n\"'" \
+     "\n	-f FORMAT_FILE" \
+     "\n	-n LENGTH	Show only first LENGTH bytes" \
+     "\n	-s OFFSET	Skip OFFSET bytes" \
+
+ \
+
+#define hd_trivial_usage \
+       "FILE..." \
+
+#define hd_full_usage "\n\n" \
+       "hd is an alias for hexdump -C" \
+
+#define xxd_trivial_usage \
+       "[-ri] [-ps] [-g N] [-c N] [-l LEN] [-s OFS] [-o OFS] [FILE]" \
+
+#define xxd_full_usage "\n\n" \
+       "Hex dump FILE (or stdin)\n" \
+     "\n	-g N		Bytes per group (default 2)" \
+     "\n	-c N		Bytes per line (default:16, -ps:30, -i:12)" \
+     "\n	-ps		Show only hex bytes (no offset/spaces)" \
+     "\n	-i		C include file style" \
+     "\n	-l LENGTH	Show only first LENGTH bytes" \
+     "\n	-s OFFSET	Skip OFFSET bytes" \
+     "\n	-o OFFSET	Add OFFSET to displayed offset" \
+     "\n	-r		Reverse (with -p, assumes no offsets in input)" \
+
+#define hwclock_trivial_usage \
+       "[-ul] [-f DEV] [-s|-w|--systz|--param-get PARAM|--param-set PARAM=VAL]" \
+
+#define hwclock_full_usage "\n\n" \
+       "Show or set hardware clock (RTC)\n" \
+     "\n	-f DEV	Use this device (e.g. /dev/rtc2)" \
+     "\n	-u	Assume RTC is kept in UTC" \
+     "\n	-l	Assume RTC is kept in local time" \
+     "\n		(if neither is given, read from "ADJTIME_PATH")" \
+     "\n	-s	Set system time from RTC" \
+     "\n	-w	Set RTC from system time" \
+     "\n	--systz	Set in-kernel timezone, correct system time" \
+     "\n		if RTC is kept in local time" \
+     "\n	--param-get PARAM	Get RTC parameter" \
+     "\n	--param-set PARAM=VAL	Set RTC parameter" \
+
+#define ionice_trivial_usage \
+	"[-c 1-3] [-n 0-7] [-t] { -p PID | PROG ARGS }" \
+
+#define ionice_full_usage "\n\n" \
+       "Change I/O priority and class\n" \
+     "\n	-c N	Class. 1:realtime 2:best-effort 3:idle" \
+     "\n	-n N	Priority" \
+     "\n	-t	Ignore errors" \
+
+#define ipcrm_trivial_usage \
+       "[-MQS key] [-mqs id]" \
+
+#define ipcrm_full_usage "\n\n" \
+       "Upper-case options MQS remove an object by shmkey value.\n" \
+       "Lower-case options remove an object by shmid value.\n" \
+     "\n	-mM	Remove memory segment after last detach" \
+     "\n	-qQ	Remove message queue" \
+     "\n	-sS	Remove semaphore" \
+
+#define ipcs_trivial_usage \
+       "[[-smq] -i SHMID] | [[-asmq] [-tcplu]]" \
+
+#define ipcs_full_usage "\n\n" \
+       "	-i ID	Show specific resource" \
+     "\nResource specification:" \
+     "\n	-m	Shared memory segments" \
+     "\n	-q	Message queues" \
+     "\n	-s	Semaphore arrays" \
+     "\n	-a	All (default)" \
+     "\nOutput format:" \
+     "\n	-t	Time" \
+     "\n	-c	Creator" \
+     "\n	-p	Pid" \
+     "\n	-l	Limits" \
+     "\n	-u	Summary" \
+
+#define last_trivial_usage \
+       ""IF_FEATURE_LAST_FANCY("[-HW] [-f FILE]") \
+
+#define last_full_usage "\n\n" \
+       "Show listing of the last users that logged into the system" \
+	IF_FEATURE_LAST_FANCY( "\n" \
+     "\n	-W	Display with no host column truncation" \
+     "\n	-f FILE Read from FILE instead of /var/log/wtmp" \
+	) \
+
+#define losetup_trivial_usage \
+       "[-rP] [-o OFS] {-f|LOOPDEV} FILE: associate loop devices\n" \
+       "	losetup -c LOOPDEV: reread file size\n" \
+       "	losetup -d LOOPDEV: disassociate\n" \
+       "	losetup -a: show status\n" \
+       "	losetup -f: show next free loop device" \
+
+#define losetup_full_usage "\n\n" \
+       "	-o OFS	Start OFS bytes into FILE" \
+     "\n	-P	Scan for partitions" \
+     "\n	-r	Read-only" \
+     "\n	-f	Show/use next free loop device" \
+
+ \
+
+#define losetup_notes_usage \
+       "One argument (losetup /dev/loop1) will display the current association\n" \
+       "(if any), or disassociate it (with -d). The display shows the offset\n" \
+       "and filename of the file the loop device is currently bound to.\n\n" \
+       "Two arguments (losetup /dev/loop1 file.img) create a new association,\n" \
+       "with optional partition scanning (creates /dev/loop1p1, /dev/loop1p2\n" \
+       "etc. with -P) and with an optional offset (-o 12345). Encryption is\n" \
+       "not yet supported. losetup -f will show the first free loop device\n\n" \
+
+#define lsblk_trivial_usage \
+       "[BLOCKDEV]..." \
+
+#define lsblk_full_usage "\n\n" \
+       "List block devices" \
+
+#define lspci_trivial_usage \
+       "[-mk]" \
+
+#define lspci_full_usage "\n\n" \
+       "List all PCI devices" \
+     "\n" \
+     "\n	-m	Parsable output" \
+     "\n	-k	Show driver" \
+
+#define lsusb_trivial_usage NOUSAGE_STR \
+
+#define lsusb_full_usage "" \
+
+#define mdev_trivial_usage \
+       "[-vS] " IF_FEATURE_MDEV_DAEMON("{ ") "[-s]" IF_FEATURE_MDEV_DAEMON(" | [-df] }") \
+
+#define mdev_full_usage "\n\n" \
+       "	-v	Verbose\n" \
+       "	-S	Log to syslog too\n" \
+       "	-s	Scan /sys and populate /dev\n" \
+	IF_FEATURE_MDEV_DAEMON( \
+       "	-d	Daemon, listen on netlink\n" \
+       "	-f	Run in foreground\n" \
+	) \
+       "\n" \
+       "Bare mdev is a kernel hotplug helper. To activate it:\n" \
+       "	echo /sbin/mdev >/proc/sys/kernel/hotplug\n" \
+	IF_FEATURE_MDEV_CONF( \
+       "\n" \
+       "It uses /etc/mdev.conf with lines\n" \
+       "	[-][ENV=regex;]...DEVNAME UID:GID PERM" \
+			IF_FEATURE_MDEV_RENAME(" [>|=PATH]|[!]") \
+			IF_FEATURE_MDEV_EXEC(" [@|$|*PROG]") \
+       "\n" \
+       "where DEVNAME is device name regex, @major,minor[-minor2], or\n" \
+       "environment variable regex. A common use of the latter is\n" \
+       "to load modules for hotplugged devices:\n" \
+       "	$MODALIAS=.* 0:0 660 @modprobe \"$MODALIAS\"\n" \
+	) \
+       "\n" \
+       "If /dev/mdev.seq file exists, mdev will wait for its value\n" \
+       "to match $SEQNUM variable. This prevents plug/unplug races.\n" \
+       "To activate this feature, create empty /dev/mdev.seq at boot.\n" \
+       "\n" \
+       "If /dev/mdev.log file exists, debug log will be appended to it." \
+
+#define mesg_trivial_usage \
+       "[y|n]" \
+
+#define mesg_full_usage "\n\n" \
+       "Control write access to your terminal\n" \
+       "	y	Allow write access to your terminal\n" \
+       "	n	Disallow write access to your terminal" \
+
+#define mkfs_ext2_trivial_usage \
+       "[-Fn] " \
+       "[-b BLK_SIZE] " \
+       "[-i INODE_RATIO] [-I INODE_SIZE] " \
+       "[-m RESERVED_PERCENT] " \
+       "[-L LABEL] " \
+       "BLOCKDEV [KBYTES]" \
+
+#define mkfs_ext2_full_usage "\n\n" \
+       "	-b BLK_SIZE	Block size, bytes" \
+     "\n	-F		Force" \
+     "\n	-i RATIO	Max number of files is filesystem_size / RATIO" \
+     "\n	-I BYTES	Inode size (min 128)" \
+     "\n	-L LBL		Volume label" \
+     "\n	-m PERCENT	Percent of blocks to reserve for admin" \
+     "\n	-n		Dry run" \
+
+#define mkfs_minix_trivial_usage \
+       "[-c | -l FILE] [-nXX] [-iXX] BLOCKDEV [KBYTES]" \
+
+#define mkfs_minix_full_usage "\n\n" \
+       "Make a MINIX filesystem\n" \
+     "\n	-c		Check device for bad blocks" \
+     "\n	-n [14|30]	Maximum length of filenames" \
+     "\n	-i INODES	Number of inodes for the filesystem" \
+     "\n	-l FILE		Read bad blocks list from FILE" \
+     "\n	-v		Make version 2 filesystem" \
+
+#define mkfs_reiser_trivial_usage \
+       "[-f] [-l LABEL] BLOCKDEV [4K-BLOCKS]" \
+
+#define mkfs_reiser_full_usage "\n\n" \
+       "Make a ReiserFS V3 filesystem\n" \
+     "\n	-f	Force" \
+     "\n	-l LBL	Volume label" \
+
+#define mkfs_vfat_trivial_usage \
+       "[-v] [-n LABEL] BLOCKDEV [KBYTES]" \
+
+#define mkfs_vfat_full_usage "\n\n" \
+       "Make a FAT32 filesystem\n" \
+     "\n	-v	Verbose" \
+     "\n	-n LBL	Volume label" \
+
+#define mkswap_trivial_usage \
+       "[-L LBL] BLOCKDEV [KBYTES]" \
+
+#define mkswap_full_usage "\n\n" \
+       "Prepare BLOCKDEV to be used as swap partition\n" \
+     "\n	-L LBL	Label" \
+
+#define more_trivial_usage \
+       "[FILE]..." \
+
+#define more_full_usage "\n\n" \
+       "View FILE (or stdin) one screenful at a time" \
+
+ \
+
+#define more_example_usage \
+       "$ dmesg | more\n" \
+
+#define mount_trivial_usage \
+       "[OPTIONS] [-o OPT] DEVICE NODE" \
+
+#define mount_full_usage "\n\n" \
+       "Mount a filesystem. Filesystem autodetection requires /proc.\n" \
+     "\n	-a		Mount all filesystems in fstab" \
+	IF_FEATURE_MOUNT_FAKE( \
+	IF_FEATURE_MTAB_SUPPORT( \
+     "\n	-f		Update /etc/mtab, but don't mount" \
+	) \
+	IF_NOT_FEATURE_MTAB_SUPPORT( \
+     "\n	-f		Dry run" \
+	) \
+	) \
+	IF_FEATURE_MOUNT_HELPERS( \
+     "\n	-i		Don't run mount helper" \
+	) \
+	IF_FEATURE_MTAB_SUPPORT( \
+     "\n	-n		Don't update /etc/mtab" \
+	) \
+	IF_FEATURE_MOUNT_VERBOSE( \
+     "\n	-v		Verbose" \
+	) \
+     "\n	-r		Read-only mount" \
+     "\n	-t FSTYPE[,...]	Filesystem type(s)" \
+	IF_FEATURE_MOUNT_OTHERTAB( \
+     "\n	-T FILE		Read FILE instead of /etc/fstab" \
+	) \
+     "\n	-O OPT		Mount only filesystems with option OPT (-a only)" \
+     "\n-o OPT:" \
+	IF_FEATURE_MOUNT_LOOP( \
+     "\n	loop		Ignored (loop devices are autodetected)" \
+	) \
+	IF_FEATURE_MOUNT_FLAGS( \
+     "\n	[a]sync		Writes are [a]synchronous" \
+     "\n	[no]atime	Disable/enable updates to inode access times" \
+     "\n	[no]diratime	Disable/enable atime updates to directories" \
+     "\n	[no]relatime	Disable/enable atime updates relative to modification time" \
+     "\n	[no]dev		(Dis)allow use of special device files" \
+     "\n	[no]exec	(Dis)allow use of executable files" \
+     "\n	[no]suid	(Dis)allow set-user-id-root programs" \
+     "\n	[r]shared	Convert [recursively] to a shared subtree" \
+     "\n	[r]slave	Convert [recursively] to a slave subtree" \
+     "\n	[r]private	Convert [recursively] to a private subtree" \
+     "\n	[un]bindable	Make mount point [un]able to be bind mounted" \
+     "\n	[r]bind		Bind a file or directory [recursively] to another location" \
+     "\n	move		Relocate an existing mount point" \
+	) \
+     "\n	remount		Remount a mounted filesystem, changing flags" \
+     "\n	ro		Same as -r" \
+     "\n" \
+     "\nThere are filesystem-specific -o flags." \
+
+ \
+
+#define mount_example_usage \
+       "$ mount\n" \
+       "/dev/hda3 on / type minix (rw)\n" \
+       "proc on /proc type proc (rw)\n" \
+       "devpts on /dev/pts type devpts (rw)\n" \
+       "$ mount /dev/fd0 /mnt -t msdos -o ro\n" \
+       "$ mount /tmp/diskimage /opt -t ext2 -o loop\n" \
+       "$ mount cd_image.iso mydir\n" \
+
+#define mount_notes_usage \
+       "Returns 0 for success, number of failed mounts for -a, or errno for one mount." \
+
+#define mountpoint_trivial_usage \
+       "[-q] { [-dn] DIR | -x DEVICE }" \
+
+#define mountpoint_full_usage "\n\n" \
+       "Check if DIR is a mountpoint\n" \
+     "\n	-q	Quiet" \
+     "\n	-d	Print major:minor of the filesystem" \
+     "\n	-n	Print device name of the filesystem" \
+     "\n	-x	Print major:minor of DEVICE" \
+
+ \
+
+#define mountpoint_example_usage \
+       "$ mountpoint /proc\n" \
+       "/proc is not a mountpoint\n" \
+       "$ mountpoint /sys\n" \
+       "/sys is a mountpoint\n" \
+
+#define nologin_trivial_usage \
+	"" \
+
+#define nologin_full_usage "\n\n" \
+	"Politely refuse a login" \
+
+#define nsenter_trivial_usage \
+       "[OPTIONS] [PROG ARGS]" \
+
+#define nsenter_full_usage "\n" \
+     "\n	-t PID		Target process to get namespaces from" \
+     "\n	-m[FILE]	Enter mount namespace" \
+     "\n	-u[FILE]	Enter UTS namespace (hostname etc)" \
+     "\n	-i[FILE]	Enter System V IPC namespace" \
+     "\n	-n[FILE]	Enter network namespace" \
+     "\n	-p[FILE]	Enter pid namespace" \
+     "\n	-U[FILE]	Enter user namespace" \
+     "\n	-S UID		Set uid in entered namespace" \
+     "\n	-G GID		Set gid in entered namespace" \
+	IF_LONG_OPTS( \
+     "\n	--preserve-credentials	Don't touch uids or gids" \
+	) \
+     "\n	-r[DIR]		Set root directory" \
+     "\n	-w[DIR]		Set working directory" \
+     "\n	-F		Don't fork before exec'ing PROG" \
+
+#define pivot_root_trivial_usage \
+       "NEW_ROOT PUT_OLD" \
+
+#define pivot_root_full_usage "\n\n" \
+       "Move the current root file system to PUT_OLD and make NEW_ROOT\n" \
+       "the new root file system" \
+
+#define rdate_trivial_usage \
+       "[-s/-p] HOST" \
+
+#define rdate_full_usage "\n\n" \
+       "Set and print time from HOST using RFC 868\n" \
+     "\n	-s	Only set system time" \
+     "\n	-p	Only print time" \
+
+#define rdev_trivial_usage \
+       "" \
+
+#define rdev_full_usage "\n\n" \
+       "Print the device node associated with the filesystem mounted at '/'" \
+
+ \
+
+#define rdev_example_usage \
+       "$ rdev\n" \
+       "/dev/mtdblock9 /\n" \
+
+#define readprofile_trivial_usage \
        "[OPTIONS]" \
 
-#define reformime_full_usage "\n\n" \
-       "Parse MIME-encoded message on stdin\n" \
-     "\n	-x PREFIX	Extract content of MIME sections to files" \
-     "\n	-X PROG ARGS	Filter content of MIME sections through PROG" \
-     "\n			Must be the last option" \
-     "\n" \
-     "\nOther options are silently ignored" \
-
-#define sendmail_trivial_usage \
-       "[-tv] [-f SENDER] [-amLOGIN 4<user_pass.txt | -auUSER -apPASS]" \
-     "\n		[-w SECS] [-H 'PROG ARGS' | -S HOST] [RECIPIENT_EMAIL]..." \
-
-#define sendmail_full_usage "\n\n" \
-       "Read email from stdin and send it\n" \
-     "\nStandard options:" \
-     "\n	-t		Read additional recipients from message body" \
-     "\n	-f SENDER	For use in MAIL FROM:<sender>. Can be empty string" \
-     "\n			Default: -auUSER, or username of current UID" \
-     "\n	-o OPTIONS	Various options. -oi implied, others are ignored" \
-     "\n	-i		-oi synonym, implied and ignored" \
-     "\n" \
-     "\nBusybox specific options:" \
+#define readprofile_full_usage "\n\n" \
+       "	-m MAPFILE	(Default: /boot/System.map)" \
+     "\n	-p PROFILE	(Default: /proc/profile)" \
+     "\n	-M NUM		Set the profiling multiplier to NUM" \
+     "\n	-i		Print only info about the sampling step" \
      "\n	-v		Verbose" \
-     "\n	-w SECS		Network timeout" \
-     "\n	-H 'PROG ARGS'	Run connection helper. Examples:" \
-     "\n		openssl s_client -quiet -tls1 -starttls smtp -connect smtp.gmail.com:25" \
-     "\n		openssl s_client -quiet -tls1 -connect smtp.gmail.com:465" \
-     "\n			$SMTP_ANTISPAM_DELAY: seconds to wait after helper connect" \
-     "\n	-S HOST[:PORT]	Server (default $SMTPHOST or 127.0.0.1)" \
-     "\n	-amLOGIN	Log in using AUTH LOGIN" \
-     "\n	-amPLAIN	or AUTH PLAIN" \
-     "\n			(-amCRAM-MD5 not supported)" \
-     "\n	-auUSER		Username for AUTH" \
-     "\n	-apPASS 	Password for AUTH" \
+     "\n	-a		Print all symbols, even if count is 0" \
+     "\n	-b		Print individual histogram-bin counts" \
+     "\n	-s		Print individual counters within functions" \
+     "\n	-r		Reset all the counters (root only)" \
+     "\n	-n		Disable byte order auto-detection" \
+
+#define renice_trivial_usage \
+       "[-n] PRIORITY [[-p|g|u] ID...]..." \
+
+#define renice_full_usage "\n\n" \
+       "Change scheduling priority of a running process\n" \
+     "\n	-n	Add PRIORITY to current nice value" \
+     "\n		Without -n, nice value is set to PRIORITY" \
+     "\n	-p	Process ids (default)" \
+     "\n	-g	Process group ids" \
+     "\n	-u	Process user names" \
+
+#define rev_trivial_usage \
+	"[FILE]..." \
+
+#define rev_full_usage "\n\n" \
+	"Reverse lines of FILE" \
+
+#define rtcwake_trivial_usage \
+       "[-a | -l | -u] [-d DEV] [-m MODE] [-s SEC | -t TIME]" \
+
+#define rtcwake_full_usage "\n\n" \
+       "Enter a system sleep state until specified wakeup time\n" \
+     "\n	-a	Read clock mode from "ADJTIME_PATH" (default)" \
+     "\n	-l	Clock is set to local time" \
+     "\n	-u	Clock is set to UTC time" \
+     "\n	-d DEV	Specify the RTC device" \
+     "\n	-m MODE	Set sleep state (default: standby)" \
+     "\n	-s SEC	Set timeout in SEC seconds from now" \
+     "\n	-t TIME	Set timeout to TIME seconds from epoch" \
+
+#define script_trivial_usage \
+       "[-afq] [-t[FILE]] [-c PROG] [OUTFILE]" \
+
+#define script_full_usage "\n\n" \
+       "Default OUTFILE is 'typescript'" \
      "\n" \
-     "\nIf no -a options are given, authentication is not done." \
-     "\nIf -amLOGIN is given but no -au/-ap, user/password is read from fd #4." \
-     "\nOther options are silently ignored; -oi is implied." \
-	IF_MAKEMIME( \
-     "\nUse makemime to create emails with attachments." \
+     "\n	-a	Append output" \
+     "\n	-c PROG	Run PROG, not shell" \
+     "\n	-q	Quiet" \
+     "\n	-t[FILE] Send timing to stderr or FILE" \
+
+#define scriptreplay_trivial_usage \
+       "TIMINGFILE [TYPESCRIPT [DIVISOR]]" \
+
+#define scriptreplay_full_usage "\n\n" \
+       "Play back typescripts, using timing information" \
+
+#define setarch_trivial_usage \
+       "PERSONALITY [-R] PROG ARGS" \
+
+#define setarch_full_usage "\n\n" \
+       "PERSONALITY may be:" \
+   "\n""	linux32	Set 32bit uname emulation" \
+   "\n""	linux64	Set 64bit uname emulation" \
+   "\n" \
+   "\n""	-R	Disable address space randomization" \
+
+ \
+
+#define linux32_trivial_usage NOUSAGE_STR \
+
+#define linux32_full_usage "" \
+
+ \
+
+#define linux64_trivial_usage NOUSAGE_STR \
+
+#define linux64_full_usage "" \
+
+#define setpriv_trivial_usage \
+	"[OPTIONS] PROG ARGS" \
+
+#define setpriv_full_usage "\n\n" \
+       "Run PROG with different privilege settings\n" \
+	IF_FEATURE_SETPRIV_DUMP( \
+     "\n-d,--dump		Show current capabilities" \
 	) \
+     "\n--nnp,--no-new-privs	Ignore setuid/setgid bits and file capabilities" \
+	IF_FEATURE_SETPRIV_CAPABILITIES( \
+     "\n--inh-caps CAP,CAP	Set inheritable capabilities" \
+     "\n--ambient-caps CAP,CAP	Set ambient capabilities" \
+	) \
+
+#define setsid_trivial_usage \
+       "[-c] PROG ARGS" \
+
+#define setsid_full_usage "\n\n" \
+       "Run PROG in a new session. PROG will have no controlling terminal\n" \
+       "and will not be affected by keyboard signals (^C etc).\n" \
+     "\n	-c	Set controlling terminal to stdin" \
+
+#define swapon_trivial_usage \
+       "[-a] [-e]" IF_FEATURE_SWAPON_DISCARD(" [-d[POL]]") IF_FEATURE_SWAPON_PRI(" [-p PRI]") " [DEVICE]" \
+
+#define swapon_full_usage "\n\n" \
+       "Start swapping on DEVICE\n" \
+     "\n	-a	Start swapping on all swap devices" \
+	IF_FEATURE_SWAPON_DISCARD( \
+     "\n	-d[POL]	Discard blocks at swapon (POL=once)," \
+     "\n		as freed (POL=pages), or both (POL omitted)" \
+	) \
+     "\n	-e	Silently skip devices that do not exist" \
+	IF_FEATURE_SWAPON_PRI( \
+     "\n	-p PRI	Set swap device priority" \
+	) \
+
+ \
+
+#define swapoff_trivial_usage \
+       "[-a] [DEVICE]" \
+
+#define swapoff_full_usage "\n\n" \
+       "Stop swapping on DEVICE\n" \
+     "\n	-a	Stop swapping on all swap devices" \
+
+#define switch_root_trivial_usage \
+       "[-c CONSOLE_DEV] NEW_ROOT NEW_INIT [ARGS]" \
+
+#define switch_root_full_usage "\n\n" \
+       "Free initramfs and switch to another root fs:\n" \
+       "chroot to NEW_ROOT, delete all in /, move NEW_ROOT to /,\n" \
+       "execute NEW_INIT. PID must be 1. NEW_ROOT must be a mountpoint.\n" \
+     "\n	-c DEV	Reopen stdio to DEV after switch" \
+
+#define run_init_trivial_usage \
+       "[-d CAP,CAP...] [-n] [-c CONSOLE_DEV] NEW_ROOT NEW_INIT [ARGS]" \
+
+#define run_init_full_usage "\n\n" \
+       "Free initramfs and switch to another root fs:\n" \
+       "chroot to NEW_ROOT, delete all in /, move NEW_ROOT to /,\n" \
+       "execute NEW_INIT. PID must be 1. NEW_ROOT must be a mountpoint.\n" \
+     "\n	-c DEV	Reopen stdio to DEV after switch" \
+     "\n	-d CAPS	Drop capabilities" \
+     "\n	-n	Dry run" \
+
+#define taskset_trivial_usage \
+       "[-ap] [HEXMASK"IF_FEATURE_TASKSET_CPULIST(" | -c LIST")"] { PID | PROG ARGS }" \
+
+#define taskset_full_usage "\n\n" \
+       "Set or get CPU affinity\n" \
+     "\n	-p	Operate on PID" \
+     "\n	-a	Operate on all threads" \
+     "\n	-c	Affinity is a list, not mask" \
+
+ \
+
+#define taskset_example_usage \
+       "$ taskset 0x7 ./dgemm_test&\n" \
+       "$ taskset -p 0x1 $!\n" \
+       "pid 4790's current affinity mask: 7\n" \
+       "pid 4790's new affinity mask: 1\n" \
+       "$ taskset 0x7 /bin/sh -c './taskset -p 0x1 $$'\n" \
+       "pid 6671's current affinity mask: 1\n" \
+       "pid 6671's new affinity mask: 1\n" \
+       "$ taskset -p 1\n" \
+       "pid 1's current affinity mask: 3\n" \
+
+#define uevent_trivial_usage \
+       "[PROG ARGS]" \
+
+#define uevent_full_usage "\n\n" \
+       "uevent runs PROG for every netlink notification." \
+   "\n""PROG's environment contains data passed from the kernel." \
+   "\n""Typical usage (daemon for dynamic device node creation):" \
+   "\n""	# uevent mdev & mdev -s" \
+
+#define umount_trivial_usage \
+       "[-rlf"IF_FEATURE_MTAB_SUPPORT("m")IF_FEATURE_MOUNT_LOOP("d")IF_FEATURE_UMOUNT_ALL("a")"] [-t FSTYPE] FILESYSTEM|DIRECTORY" \
+
+#define umount_full_usage "\n\n" \
+       "Unmount filesystems\n" \
+	IF_FEATURE_UMOUNT_ALL( \
+     "\n	-a	Unmount all filesystems" IF_FEATURE_MTAB_SUPPORT(" in /etc/mtab") \
+	) \
+	IF_FEATURE_MTAB_SUPPORT( \
+     "\n	-n	Don't erase /etc/mtab entries" \
+	) \
+     "\n	-r	Remount devices read-only if mount is busy" \
+     "\n	-l	Lazy umount (detach filesystem)" \
+     "\n	-f	Force umount (i.e., unreachable NFS server)" \
+	IF_FEATURE_MOUNT_LOOP( \
+     "\n	-d	Free loop device if it has been used" \
+	) \
+     "\n	-t FSTYPE[,...]	Unmount only these filesystem type(s)" \
+
+ \
+
+#define umount_example_usage \
+       "$ umount /dev/hdc1\n" \
+
+#define unshare_trivial_usage \
+       "[OPTIONS] [PROG ARGS]" \
+
+#define unshare_full_usage "\n" \
+     "\n	-m,--mount[=FILE]	Unshare mount namespace" \
+     "\n	-u,--uts[=FILE]		Unshare UTS namespace (hostname etc.)" \
+     "\n	-i,--ipc[=FILE]		Unshare System V IPC namespace" \
+     "\n	-n,--net[=FILE]		Unshare network namespace" \
+     "\n	-p,--pid[=FILE]		Unshare PID namespace" \
+     "\n	-U,--user[=FILE]	Unshare user namespace" \
+     "\n	-f			Fork before execing PROG" \
+     "\n	-r			Map current user to root (implies -U)" \
+     "\n	--mount-proc[=DIR]	Mount /proc filesystem first (implies -m)" \
+     "\n	--propagation slave|shared|private|unchanged" \
+     "\n				Modify mount propagation in mount namespace" \
+     "\n	--setgroups allow|deny	Control the setgroups syscall in user namespaces" \
+
+#define uuidgen_trivial_usage \
+       "" \
+
+#define uuidgen_full_usage "\n\n" \
+       "Generate a random UUID" \
+
+#define wall_trivial_usage \
+	"[FILE]" \
+
+#define wall_full_usage "\n\n" \
+	"Write content of FILE or stdin to all logged-in users" \
+
+ \
+
+#define wall_sample_usage \
+	"echo foo | wall\n" \
+	"wall ./mymessage" \
 
 #define adjtimex_trivial_usage \
        "[-q] [-o OFS] [-f FREQ] [-p TCONST] [-t TICK]" \
@@ -3870,204 +4914,6 @@
      "\n	-F	Run in foreground" \
      "\n" \
      "\nUse 500ms to specify period in milliseconds" \
-
-#if !ENABLE_MODPROBE_SMALL \
-
-#define depmod_trivial_usage "[-n] [-b BASE] [VERSION] [MODFILES]..." \
-
-#define depmod_full_usage "\n\n" \
-       "Generate modules.dep, alias, and symbols files" \
-     "\n" \
-     "\n	-b BASE	Use BASE/lib/modules/VERSION" \
-     "\n	-n	Dry run: print files to stdout" \
-
-#endif \
-
-#if !ENABLE_MODPROBE_SMALL \
-
-#define insmod_trivial_usage \
-	IF_FEATURE_2_4_MODULES("[-fkvqLx] MODULE") \
-	IF_NOT_FEATURE_2_4_MODULES("FILE") \
-	IF_FEATURE_CMDLINE_MODULE_OPTIONS(" [SYMBOL=VALUE]...") \
-
-#define insmod_full_usage "\n\n" \
-       "Load kernel module" \
-	IF_FEATURE_2_4_MODULES( "\n" \
-     "\n	-f	Force module to load into the wrong kernel version" \
-     "\n	-k	Make module autoclean-able" \
-     "\n	-v	Verbose" \
-     "\n	-q	Quiet" \
-     "\n	-L	Lock: prevent simultaneous loads" \
-	IF_FEATURE_INSMOD_LOAD_MAP( \
-     "\n	-m	Output load map to stdout" \
-	) \
-     "\n	-x	Don't export externs" \
-	) \
-
-#endif \
-
-#if !ENABLE_MODPROBE_SMALL \
-
-#define lsmod_trivial_usage \
-       "" \
-
-#define lsmod_full_usage "\n\n" \
-       "List loaded kernel modules" \
-
-#endif \
-
-#define modinfo_trivial_usage \
-       "[-adlpn0] [-F keyword] MODULE" \
-
-#define modinfo_full_usage "\n\n" \
-       "	-a		Shortcut for '-F author'" \
-     "\n	-d		Shortcut for '-F description'" \
-     "\n	-l		Shortcut for '-F license'" \
-     "\n	-p		Shortcut for '-F parm'" \
-     "\n	-F keyword	Keyword to look for" \
-     "\n	-0		NUL terminated output" \
-
-#define modinfo_example_usage \
-       "$ modinfo -F vermagic loop\n" \
-
-#if ENABLE_MODPROBE_SMALL \
-
-#define lsmod_trivial_usage \
-       "" \
-
-#define lsmod_full_usage "\n\n" \
-       "List loaded kernel modules" \
-
-#endif \
-
-#if ENABLE_MODPROBE_SMALL \
-
-#define depmod_trivial_usage "[-n]" \
-
-#define depmod_full_usage "\n\n" \
-       "Generate modules.dep.bb" \
-     "\n" \
-     "\n	-n	Dry run: print file to stdout" \
-
-#define insmod_trivial_usage \
-	"FILE" IF_FEATURE_CMDLINE_MODULE_OPTIONS(" [SYMBOL=VALUE]...") \
-
-#define insmod_full_usage "\n\n" \
-       "Load kernel module" \
-
-#define rmmod_trivial_usage \
-       "MODULE..." \
-
-#define rmmod_full_usage "\n\n" \
-       "Unload kernel modules" \
-
-#define modprobe_trivial_usage \
-	"[-rq] MODULE" IF_FEATURE_CMDLINE_MODULE_OPTIONS(" [SYMBOL=VALUE]...") \
-
-#define modprobe_full_usage "\n\n" \
-       "	-r	Remove MODULE" \
-     "\n	-q	Quiet" \
-
-#endif \
-
-#if !ENABLE_MODPROBE_SMALL \
-
-#define modprobe_notes_usage \
-	"modprobe can (un)load a stack of modules, passing each module options (when\n" \
-	"loading). modprobe uses a configuration file to determine what option(s) to\n" \
-	"pass each module it loads.\n" \
-	"\n" \
-	"The configuration file is searched (in this order):\n" \
-	"\n" \
-	"    /etc/modprobe.conf (2.6 only)\n" \
-	"    /etc/modules.conf\n" \
-	"    /etc/conf.modules (deprecated)\n" \
-	"\n" \
-	"They all have the same syntax (see below). If none is present, it is\n" \
-	"_not_ an error; each loaded module is then expected to load without\n" \
-	"options. Once a file is found, the others are tested for.\n" \
-	"\n" \
-	"/etc/modules.conf entry format:\n" \
-	"\n" \
-	"  alias <alias_name> <mod_name>\n" \
-	"    Makes it possible to modprobe alias_name, when there is no such module.\n" \
-	"    It makes sense if your mod_name is long, or you want a more representative\n" \
-	"    name for that module (eg. 'scsi' in place of 'aha7xxx').\n" \
-	"    This makes it also possible to use a different set of options (below) for\n" \
-	"    the module and the alias.\n" \
-	"    A module can be aliased more than once.\n" \
-	"\n" \
-	"  options <mod_name|alias_name> <symbol=value...>\n" \
-	"    When loading module mod_name (or the module aliased by alias_name), pass\n" \
-	"    the \"symbol=value\" pairs as option to that module.\n" \
-	"\n" \
-	"Sample /etc/modules.conf file:\n" \
-	"\n" \
-	"  options tulip irq=3\n" \
-	"  alias tulip tulip2\n" \
-	"  options tulip2 irq=4 io=0x308\n" \
-	"\n" \
-	"Other functionality offered by 'classic' modprobe is not available in\n" \
-	"this implementation.\n" \
-	"\n" \
-	"If module options are present both in the config file, and on the command line,\n" \
-	"then the options from the command line will be passed to the module _after_\n" \
-	"the options from the config file. That way, you can have defaults in the config\n" \
-	"file, and override them for a specific usage from the command line.\n" \
-
-#define modprobe_example_usage \
-       "(with the above /etc/modules.conf):\n\n" \
-       "$ modprobe tulip\n" \
-       "   will load the module 'tulip' with default option 'irq=3'\n\n" \
-       "$ modprobe tulip irq=5\n" \
-       "   will load the module 'tulip' with option 'irq=5', thus overriding the default\n\n" \
-       "$ modprobe tulip2\n" \
-       "   will load the module 'tulip' with default options 'irq=4 io=0x308',\n" \
-       "   which are the default for alias 'tulip2'\n\n" \
-       "$ modprobe tulip2 irq=8\n" \
-       "   will load the module 'tulip' with default options 'irq=4 io=0x308 irq=8',\n" \
-       "   which are the default for alias 'tulip2' overridden by the option 'irq=8'\n\n" \
-       "   from the command line\n\n" \
-       "$ modprobe tulip2 irq=2 io=0x210\n" \
-       "   will load the module 'tulip' with default options 'irq=4 io=0x308 irq=4 io=0x210',\n" \
-       "   which are the default for alias 'tulip2' overridden by the options 'irq=2 io=0x210'\n\n" \
-       "   from the command line\n" \
-
- \
-
-#define modprobe_trivial_usage \
-	"[-alrqvsD" IF_FEATURE_MODPROBE_BLACKLIST("b") "]" \
-	" MODULE" IF_FEATURE_CMDLINE_MODULE_OPTIONS(" [SYMBOL=VALUE]...") \
-
-#define modprobe_full_usage "\n\n" \
-       "	-a	Load multiple MODULEs" \
-     "\n	-l	List (MODULE is a pattern)" \
-     "\n	-r	Remove MODULE (stacks) or do autoclean" \
-     "\n	-q	Quiet" \
-     "\n	-v	Verbose" \
-     "\n	-s	Log to syslog" \
-     "\n	-D	Show dependencies" \
-	IF_FEATURE_MODPROBE_BLACKLIST( \
-     "\n	-b	Apply blacklist to module names too" \
-	) \
-
-#endif /* !ENABLE_MODPROBE_SMALL */ \
-
-#if !ENABLE_MODPROBE_SMALL \
-
-#define rmmod_trivial_usage \
-       "[-wfa] [MODULE]..." \
-
-#define rmmod_full_usage "\n\n" \
-       "Unload kernel modules\n" \
-     "\n	-w	Wait until the module is no longer used" \
-     "\n	-f	Force unload" \
-     "\n	-a	Remove all unused modules (recursively)" \
-
-#define rmmod_example_usage \
-       "$ rmmod tulip\n" \
-
-#endif \
 
 #define arp_trivial_usage \
      "\n[-vn]	[-H HWTYPE] [-i IF] -a [HOSTNAME]" \
@@ -5360,6 +6206,89 @@
      "\n	-f	Force any waiting job to be printed" \
      "\n	-s	Short display" \
 
+#define makemime_trivial_usage \
+       "[OPTIONS] [FILE]..." \
+
+#define makemime_full_usage "\n\n" \
+       "Create multipart MIME-encoded message from FILEs\n" \
+     "\n	-o FILE	Output. Default: stdout" \
+     "\n	-a HDR	Add header(s). Examples:" \
+     "\n		\"From: user@host.org\", \"Date: `date -R`\"" \
+     "\n	-c CT	Content type. Default: application/octet-stream" \
+     "\n	-C CS	Charset. Default: " CONFIG_FEATURE_MIME_CHARSET \
+     "\n" \
+     "\nOther options are silently ignored" \
+
+#define popmaildir_trivial_usage \
+       "[OPTIONS] MAILDIR [CONN_HELPER ARGS]" \
+
+#define popmaildir_full_usage "\n\n" \
+       "Fetch content of remote mailbox to local maildir\n" \
+     "\n	-s		Skip authorization" \
+     "\n	-T		Get messages with TOP instead of RETR" \
+     "\n	-k		Keep retrieved messages on the server" \
+     "\n	-t SEC		Network timeout" \
+	IF_FEATURE_POPMAILDIR_DELIVERY( \
+     "\n	-F 'PROG ARGS'	Filter program (may be repeated)" \
+     "\n	-M 'PROG ARGS'	Delivery program" \
+	) \
+     "\n" \
+     "\nFetch from plain POP3 server:" \
+     "\npopmaildir -k DIR nc pop3.server.com 110 <user_and_pass.txt" \
+     "\nFetch from SSLed POP3 server and delete fetched emails:" \
+     "\npopmaildir DIR -- openssl s_client -quiet -connect pop3.server.com:995 <user_and_pass.txt" \
+
+ \
+
+#define popmaildir_example_usage \
+       "$ popmaildir -k ~/Maildir -- nc pop.drvv.ru 110 [<password_file]\n" \
+       "$ popmaildir ~/Maildir -- openssl s_client -quiet -connect pop.gmail.com:995 [<password_file]\n" \
+
+#define reformime_trivial_usage \
+       "[OPTIONS]" \
+
+#define reformime_full_usage "\n\n" \
+       "Parse MIME-encoded message on stdin\n" \
+     "\n	-x PREFIX	Extract content of MIME sections to files" \
+     "\n	-X PROG ARGS	Filter content of MIME sections through PROG" \
+     "\n			Must be the last option" \
+     "\n" \
+     "\nOther options are silently ignored" \
+
+#define sendmail_trivial_usage \
+       "[-tv] [-f SENDER] [-amLOGIN 4<user_pass.txt | -auUSER -apPASS]" \
+     "\n		[-w SECS] [-H 'PROG ARGS' | -S HOST] [RECIPIENT_EMAIL]..." \
+
+#define sendmail_full_usage "\n\n" \
+       "Read email from stdin and send it\n" \
+     "\nStandard options:" \
+     "\n	-t		Read additional recipients from message body" \
+     "\n	-f SENDER	For use in MAIL FROM:<sender>. Can be empty string" \
+     "\n			Default: -auUSER, or username of current UID" \
+     "\n	-o OPTIONS	Various options. -oi implied, others are ignored" \
+     "\n	-i		-oi synonym, implied and ignored" \
+     "\n" \
+     "\nBusybox specific options:" \
+     "\n	-v		Verbose" \
+     "\n	-w SECS		Network timeout" \
+     "\n	-H 'PROG ARGS'	Run connection helper. Examples:" \
+     "\n		openssl s_client -quiet -tls1 -starttls smtp -connect smtp.gmail.com:25" \
+     "\n		openssl s_client -quiet -tls1 -connect smtp.gmail.com:465" \
+     "\n			$SMTP_ANTISPAM_DELAY: seconds to wait after helper connect" \
+     "\n	-S HOST[:PORT]	Server (default $SMTPHOST or 127.0.0.1)" \
+     "\n	-amLOGIN	Log in using AUTH LOGIN" \
+     "\n	-amPLAIN	or AUTH PLAIN" \
+     "\n			(-amCRAM-MD5 not supported)" \
+     "\n	-auUSER		Username for AUTH" \
+     "\n	-apPASS 	Password for AUTH" \
+     "\n" \
+     "\nIf no -a options are given, authentication is not done." \
+     "\nIf -amLOGIN is given but no -au/-ap, user/password is read from fd #4." \
+     "\nOther options are silently ignored; -oi is implied." \
+	IF_MAKEMIME( \
+     "\nUse makemime to create emails with attachments." \
+	) \
+
 #define free_trivial_usage \
        "" IF_DESKTOP("[-bkmgh]") \
 
@@ -6131,935 +7060,6 @@
 #define syslogd_example_usage \
        "$ syslogd -R masterlog:514\n" \
        "$ syslogd -R 192.168.1.1:601\n" \
-
-#define acpid_trivial_usage \
-       "[-df] [-c CONFDIR] [-l LOGFILE] [-a ACTIONFILE] [-M MAPFILE] [-e PROC_EVENT_FILE] [-p PIDFILE]" \
-
-#define acpid_full_usage "\n\n" \
-       "Listen to ACPI events and spawn specific helpers on event arrival\n" \
-     "\n	-d	Log to stderr, not log file (implies -f)" \
-     "\n	-f	Run in foreground" \
-     "\n	-c DIR	Config directory [/etc/acpi]" \
-     "\n	-e FILE	/proc event file [/proc/acpi/event]" \
-     "\n	-l FILE	Log file [/var/log/acpid.log]" \
-	IF_FEATURE_PIDFILE( \
-     "\n	-p FILE	Pid file [" CONFIG_PID_FILE_PATH "/acpid.pid]" \
-	) \
-     "\n	-a FILE	Action file [/etc/acpid.conf]" \
-     "\n	-M FILE Map file [/etc/acpi.map]" \
-	IF_FEATURE_ACPID_COMPAT( \
-     "\n\nAccept and ignore compatibility options -g -m -s -S -v" \
-	) \
-
- \
-
-#define acpid_example_usage \
-       "Without -e option, acpid uses all /dev/input/event* files\n" \
-       "# acpid\n" \
-       "# acpid -l /var/log/my-acpi-log\n" \
-       "# acpid -e /proc/acpi/event\n" \
-
-#define blkdiscard_trivial_usage \
-       "[-o OFS] [-l LEN] [-s] DEVICE" \
-
-#define blkdiscard_full_usage "\n\n" \
-       "Discard sectors on DEVICE\n" \
-     "\n	-o OFS	Byte offset into device" \
-     "\n	-l LEN	Number of bytes to discard" \
-     "\n	-s	Perform a secure discard" \
-
- \
-
-#define blkdiscard_example_usage \
-	"$ blkdiscard -o 0 -l 1G /dev/sdb" \
-
-#define blkid_trivial_usage \
-       "[BLOCKDEV]..." \
-
-#define blkid_full_usage "\n\n" \
-       "Print UUIDs of all filesystems" \
-
-#define blockdev_trivial_usage \
-	"OPTION BLOCKDEV" \
-
-#define blockdev_full_usage "\n\n" \
-       "	--setro		Set ro" \
-     "\n	--setrw		Set rw" \
-     "\n	--getro		Get ro" \
-     "\n	--getss		Get sector size" \
-     "\n	--getbsz	Get block size" \
-     "\n	--setbsz BYTES	Set block size" \
-     "\n	--getsz		Get device size in 512-byte sectors" \
-     "\n	--getsize64	Get device size in bytes" \
-     "\n	--getra		Get readahead in 512-byte sectors" \
-     "\n	--setra SECTORS	Set readahead" \
-     "\n	--flushbufs	Flush buffers" \
-     "\n	--rereadpt	Reread partition table" \
-
-#define cal_trivial_usage \
-       "[-jmy] [[MONTH] YEAR]" \
-
-#define cal_full_usage "\n\n" \
-       "Display a calendar\n" \
-     "\n	-j	Use julian dates" \
-     "\n	-m	Week starts on Monday" \
-     "\n	-y	Display the entire year" \
-
-#define chrt_trivial_usage \
-       "-m | [-rfobi] { -p [PRIO] PID | PRIO PROG ARGS }" \
-
-#define chrt_full_usage "\n\n" \
-       "Change scheduling priority and class (default RR) for a process\n" \
-     "\n	-m	Show min/max priorities" \
-     "\n	-p	Operate on PID" \
-     "\n	-r	Set SCHED_RR class" \
-     "\n	-f	Set SCHED_FIFO class" \
-     "\n	-o	Set SCHED_OTHER class" \
-     "\n	-b	Set SCHED_BATCH class" \
-     "\n	-i	Set SCHED_IDLE class" \
-
- \
-
-#define chrt_example_usage \
-       "$ chrt -r 4 sleep 900; x=$!\n" \
-       "$ chrt -f -p 3 $x\n" \
-       "You need CAP_SYS_NICE privileges to set scheduling attributes of a process" \
-
-#define dmesg_trivial_usage \
-       "[-cr] [-n LEVEL] [-s SIZE]" \
-
-#define dmesg_full_usage "\n\n" \
-       "Print or control the kernel ring buffer\n" \
-     "\n	-c		Clear ring buffer after printing" \
-     "\n	-n LEVEL	Set console logging level" \
-     "\n	-s SIZE		Buffer size" \
-     "\n	-r		Print raw message buffer" \
-
-#define eject_trivial_usage \
-       IF_FEATURE_EJECT_SCSI("[-s] ") "[-t] [-T] [DEVICE]" \
-
-#define eject_full_usage "\n\n" \
-       "Eject DEVICE or default /dev/cdrom\n" \
-	IF_FEATURE_EJECT_SCSI( \
-     "\n	-s	SCSI device" \
-	) \
-     "\n	-t	Close tray" \
-     "\n	-T	Open/close tray (toggle)" \
-
-#define fallocate_trivial_usage \
-       "[-o OFS] -l LEN FILE" \
-
-#define fallocate_full_usage "\n\n" \
-	"Preallocate space for FILE\n" \
-     "\n	-o OFS	Offset of range" \
-     "\n	-l LEN	Length of range" \
-
-#define fatattr_trivial_usage \
-       "[-+rhsvda] FILE..." \
-
-#define fatattr_full_usage "\n\n" \
-       "Change file attributes on FAT filesystem\n" \
-     "\n	-	Clear attributes" \
-     "\n	+	Set attributes" \
-     "\n	r	Read only" \
-     "\n	h	Hidden" \
-     "\n	s	System" \
-     "\n	v	Volume label" \
-     "\n	d	Directory" \
-     "\n	a	Archive" \
-
-#define fbset_trivial_usage \
-       "[OPTIONS] [MODE]" \
-
-#define fbset_full_usage "\n\n" \
-       "Show and modify frame buffer settings" \
-
- \
-
-#define fbset_example_usage \
-       "$ fbset\n" \
-       "mode \"1024x768-76\"\n" \
-       "	# D: 78.653 MHz, H: 59.949 kHz, V: 75.694 Hz\n" \
-       "	geometry 1024 768 1024 768 16\n" \
-       "	timings 12714 128 32 16 4 128 4\n" \
-       "	accel false\n" \
-       "	rgba 5/11,6/5,5/0,0/0\n" \
-       "endmode\n" \
-
-#define fdformat_trivial_usage \
-       "[-n] DEVICE" \
-
-#define fdformat_full_usage "\n\n" \
-       "Format floppy disk\n" \
-     "\n	-n	Don't verify after format" \
-
-#define fdisk_trivial_usage \
-       "[-ul" IF_FEATURE_FDISK_BLKSIZE("s") "] " \
-       "[-C CYLINDERS] [-H HEADS] [-S SECTORS] [-b SSZ] [-t PARTTYPE] DISK" \
-
-#define fdisk_full_usage "\n\n" \
-       "Change partition table\n" \
-     "\n	-u		Start and End are in sectors (instead of cylinders)" \
-     "\n	-l		Show partition table for each DISK, then exit" \
-	IF_FEATURE_FDISK_BLKSIZE( \
-     "\n	-s		Show sizes in kb for each DISK, then exit" \
-	) \
-     "\n	-b 2048		(for certain MO disks) use 2048-byte sectors" \
-     "\n	-T PARTTYPE	Force 'dos' partition if 'gpt' also present" \
-     "\n	-C CYLINDERS	Set number of cylinders/heads/sectors" \
-     "\n	-H HEADS	Typically 255" \
-     "\n	-S SECTORS	Typically 63" \
-
-#define findfs_trivial_usage \
-       "LABEL=label | UUID=uuid" \
-
-#define findfs_full_usage "\n\n" \
-       "Find filesystem device based on label or UUID" \
-
- \
-
-#define findfs_example_usage \
-       "$ findfs LABEL=MyDevice" \
-
-#define flock_trivial_usage \
-       "[-sxun] FD | { FILE [-c] PROG ARGS }" \
-
-#define flock_full_usage "\n\n" \
-       "[Un]lock file descriptor, or lock FILE, run PROG\n" \
-     "\n	-s	Shared lock" \
-     "\n	-x	Exclusive lock (default)" \
-     "\n	-u	Unlock FD" \
-     "\n	-n	Fail rather than wait" \
-
-#define freeramdisk_trivial_usage \
-       "DEVICE" \
-
-#define freeramdisk_full_usage "\n\n" \
-       "Free all memory used by the specified ramdisk" \
-
- \
-
-#define freeramdisk_example_usage \
-       "$ freeramdisk /dev/ram2\n" \
-
- \
-
-#define fdflush_trivial_usage \
-       "DEVICE" \
-
-#define fdflush_full_usage "\n\n" \
-       "Force floppy disk drive to detect disk change" \
-
-#define fsck_minix_trivial_usage \
-       "[-larvsmf] BLOCKDEV" \
-
-#define fsck_minix_full_usage "\n\n" \
-       "Check MINIX filesystem\n" \
-     "\n	-l	List all filenames" \
-     "\n	-r	Perform interactive repairs" \
-     "\n	-a	Perform automatic repairs" \
-     "\n	-v	Verbose" \
-     "\n	-s	Output superblock information" \
-     "\n	-m	Show \"mode not cleared\" warnings" \
-     "\n	-f	Force file system check" \
-
-#define fsfreeze_trivial_usage \
-       "--[un]freeze MOUNTPOINT" \
-
-#define fsfreeze_full_usage "\n\n" \
-	"Flush and halt writes to MOUNTPOINT" \
-
-#define fstrim_trivial_usage \
-       "[OPTIONS] MOUNTPOINT" \
-
-#define fstrim_full_usage "\n\n" \
-       "	-o OFFSET	Offset in bytes to discard from" \
-     "\n	-l LEN		Bytes to discard" \
-     "\n	-m MIN		Minimum extent length" \
-     "\n	-v		Print number of discarded bytes" \
-
-#define getopt_trivial_usage \
-       "[OPTIONS] [--] OPTSTRING PARAMS" \
-
-#define getopt_full_usage "\n\n" \
-	IF_FEATURE_GETOPT_LONG( \
-       "	-a		Allow long options starting with single -\n" \
-       "	-l LOPT[,...]	Long options to recognize\n" \
-	) \
-       "	-n PROGNAME	The name under which errors are reported" \
-     "\n	-o OPTSTRING	Short options to recognize" \
-     "\n	-q		No error messages on unrecognized options" \
-     "\n	-Q		No normal output" \
-     "\n	-s SHELL	Set shell quoting conventions" \
-     "\n	-T		Version test (exits with 4)" \
-     "\n	-u		Don't quote output" \
-	IF_FEATURE_GETOPT_LONG( /* example uses -l, needs FEATURE_GETOPT_LONG */ \
-     "\n" \
-     "\nExample:" \
-     "\n" \
-     "\nO=`getopt -l bb: -- ab:c:: \"$@\"` || exit 1" \
-     "\neval set -- \"$O\"" \
-     "\nwhile true; do" \
-     "\n	case \"$1\" in" \
-     "\n	-a)	echo A; shift;;" \
-     "\n	-b|--bb) echo \"B:'$2'\"; shift 2;;" \
-     "\n	-c)	case \"$2\" in" \
-     "\n		\"\")	echo C; shift 2;;" \
-     "\n		*)	echo \"C:'$2'\"; shift 2;;" \
-     "\n		esac;;" \
-     "\n	--)	shift; break;;" \
-     "\n	*)	echo Error; exit 1;;" \
-     "\n	esac" \
-     "\ndone" \
-	) \
-
- \
-
-#define getopt_example_usage \
-       "$ cat getopt.test\n" \
-       "#!/bin/sh\n" \
-       "GETOPT=`getopt -o ab:c:: --long a-long,b-long:,c-long:: \\\n" \
-       "       -n 'example.busybox' -- \"$@\"`\n" \
-       "if [ $? != 0 ]; then exit 1; fi\n" \
-       "eval set -- \"$GETOPT\"\n" \
-       "while true; do\n" \
-       " case $1 in\n" \
-       "   -a|--a-long) echo \"Option a\"; shift;;\n" \
-       "   -b|--b-long) echo \"Option b, argument '$2'\"; shift 2;;\n" \
-       "   -c|--c-long)\n" \
-       "     case \"$2\" in\n" \
-       "       \"\") echo \"Option c, no argument\"; shift 2;;\n" \
-       "       *)  echo \"Option c, argument '$2'\"; shift 2;;\n" \
-       "     esac;;\n" \
-       "   --) shift; break;;\n" \
-       "   *) echo \"Internal error!\"; exit 1;;\n" \
-       " esac\n" \
-       "done\n" \
-
-#define hexdump_trivial_usage \
-       "[-bcdoxCv] [-e FMT] [-f FMT_FILE] [-n LEN] [-s OFS] [FILE]..." \
-
-#define hexdump_full_usage "\n\n" \
-       "Display FILEs (or stdin) in a user specified format\n" \
-     "\n	-b		1-byte octal display" \
-     "\n	-c		1-byte character display" \
-     "\n	-d		2-byte decimal display" \
-     "\n	-o		2-byte octal display" \
-     "\n	-x		2-byte hex display" \
-     "\n	-C		hex+ASCII 16 bytes per line" \
-     "\n	-v		Show all (no dup folding)" \
-     "\n	-e FORMAT_STR	Example: '16/1 \"%02x|\"\"\\n\"'" \
-     "\n	-f FORMAT_FILE" \
-     "\n	-n LENGTH	Show only first LENGTH bytes" \
-     "\n	-s OFFSET	Skip OFFSET bytes" \
-
- \
-
-#define hd_trivial_usage \
-       "FILE..." \
-
-#define hd_full_usage "\n\n" \
-       "hd is an alias for hexdump -C" \
-
-#define xxd_trivial_usage \
-       "[-ri] [-ps] [-g N] [-c N] [-l LEN] [-s OFS] [-o OFS] [FILE]" \
-
-#define xxd_full_usage "\n\n" \
-       "Hex dump FILE (or stdin)\n" \
-     "\n	-g N		Bytes per group (default 2)" \
-     "\n	-c N		Bytes per line (default:16, -ps:30, -i:12)" \
-     "\n	-ps		Show only hex bytes (no offset/spaces)" \
-     "\n	-i		C include file style" \
-     "\n	-l LENGTH	Show only first LENGTH bytes" \
-     "\n	-s OFFSET	Skip OFFSET bytes" \
-     "\n	-o OFFSET	Add OFFSET to displayed offset" \
-     "\n	-r		Reverse (with -p, assumes no offsets in input)" \
-
-#define hwclock_trivial_usage \
-       "[-ul] [-f DEV] [-s|-w|--systz|--param-get PARAM|--param-set PARAM=VAL]" \
-
-#define hwclock_full_usage "\n\n" \
-       "Show or set hardware clock (RTC)\n" \
-     "\n	-f DEV	Use this device (e.g. /dev/rtc2)" \
-     "\n	-u	Assume RTC is kept in UTC" \
-     "\n	-l	Assume RTC is kept in local time" \
-     "\n		(if neither is given, read from "ADJTIME_PATH")" \
-     "\n	-s	Set system time from RTC" \
-     "\n	-w	Set RTC from system time" \
-     "\n	--systz	Set in-kernel timezone, correct system time" \
-     "\n		if RTC is kept in local time" \
-     "\n	--param-get PARAM	Get RTC parameter" \
-     "\n	--param-set PARAM=VAL	Set RTC parameter" \
-
-#define ionice_trivial_usage \
-	"[-c 1-3] [-n 0-7] [-t] { -p PID | PROG ARGS }" \
-
-#define ionice_full_usage "\n\n" \
-       "Change I/O priority and class\n" \
-     "\n	-c N	Class. 1:realtime 2:best-effort 3:idle" \
-     "\n	-n N	Priority" \
-     "\n	-t	Ignore errors" \
-
-#define ipcrm_trivial_usage \
-       "[-MQS key] [-mqs id]" \
-
-#define ipcrm_full_usage "\n\n" \
-       "Upper-case options MQS remove an object by shmkey value.\n" \
-       "Lower-case options remove an object by shmid value.\n" \
-     "\n	-mM	Remove memory segment after last detach" \
-     "\n	-qQ	Remove message queue" \
-     "\n	-sS	Remove semaphore" \
-
-#define ipcs_trivial_usage \
-       "[[-smq] -i SHMID] | [[-asmq] [-tcplu]]" \
-
-#define ipcs_full_usage "\n\n" \
-       "	-i ID	Show specific resource" \
-     "\nResource specification:" \
-     "\n	-m	Shared memory segments" \
-     "\n	-q	Message queues" \
-     "\n	-s	Semaphore arrays" \
-     "\n	-a	All (default)" \
-     "\nOutput format:" \
-     "\n	-t	Time" \
-     "\n	-c	Creator" \
-     "\n	-p	Pid" \
-     "\n	-l	Limits" \
-     "\n	-u	Summary" \
-
-#define last_trivial_usage \
-       ""IF_FEATURE_LAST_FANCY("[-HW] [-f FILE]") \
-
-#define last_full_usage "\n\n" \
-       "Show listing of the last users that logged into the system" \
-	IF_FEATURE_LAST_FANCY( "\n" \
-     "\n	-W	Display with no host column truncation" \
-     "\n	-f FILE Read from FILE instead of /var/log/wtmp" \
-	) \
-
-#define losetup_trivial_usage \
-       "[-rP] [-o OFS] {-f|LOOPDEV} FILE: associate loop devices\n" \
-       "	losetup -c LOOPDEV: reread file size\n" \
-       "	losetup -d LOOPDEV: disassociate\n" \
-       "	losetup -a: show status\n" \
-       "	losetup -f: show next free loop device" \
-
-#define losetup_full_usage "\n\n" \
-       "	-o OFS	Start OFS bytes into FILE" \
-     "\n	-P	Scan for partitions" \
-     "\n	-r	Read-only" \
-     "\n	-f	Show/use next free loop device" \
-
- \
-
-#define losetup_notes_usage \
-       "One argument (losetup /dev/loop1) will display the current association\n" \
-       "(if any), or disassociate it (with -d). The display shows the offset\n" \
-       "and filename of the file the loop device is currently bound to.\n\n" \
-       "Two arguments (losetup /dev/loop1 file.img) create a new association,\n" \
-       "with optional partition scanning (creates /dev/loop1p1, /dev/loop1p2\n" \
-       "etc. with -P) and with an optional offset (-o 12345). Encryption is\n" \
-       "not yet supported. losetup -f will show the first free loop device\n\n" \
-
-#define lsblk_trivial_usage \
-       "[BLOCKDEV]..." \
-
-#define lsblk_full_usage "\n\n" \
-       "List block devices" \
-
-#define lspci_trivial_usage \
-       "[-mk]" \
-
-#define lspci_full_usage "\n\n" \
-       "List all PCI devices" \
-     "\n" \
-     "\n	-m	Parsable output" \
-     "\n	-k	Show driver" \
-
-#define lsusb_trivial_usage NOUSAGE_STR \
-
-#define lsusb_full_usage "" \
-
-#define mdev_trivial_usage \
-       "[-vS] " IF_FEATURE_MDEV_DAEMON("{ ") "[-s]" IF_FEATURE_MDEV_DAEMON(" | [-df] }") \
-
-#define mdev_full_usage "\n\n" \
-       "	-v	Verbose\n" \
-       "	-S	Log to syslog too\n" \
-       "	-s	Scan /sys and populate /dev\n" \
-	IF_FEATURE_MDEV_DAEMON( \
-       "	-d	Daemon, listen on netlink\n" \
-       "	-f	Run in foreground\n" \
-	) \
-       "\n" \
-       "Bare mdev is a kernel hotplug helper. To activate it:\n" \
-       "	echo /sbin/mdev >/proc/sys/kernel/hotplug\n" \
-	IF_FEATURE_MDEV_CONF( \
-       "\n" \
-       "It uses /etc/mdev.conf with lines\n" \
-       "	[-][ENV=regex;]...DEVNAME UID:GID PERM" \
-			IF_FEATURE_MDEV_RENAME(" [>|=PATH]|[!]") \
-			IF_FEATURE_MDEV_EXEC(" [@|$|*PROG]") \
-       "\n" \
-       "where DEVNAME is device name regex, @major,minor[-minor2], or\n" \
-       "environment variable regex. A common use of the latter is\n" \
-       "to load modules for hotplugged devices:\n" \
-       "	$MODALIAS=.* 0:0 660 @modprobe \"$MODALIAS\"\n" \
-	) \
-       "\n" \
-       "If /dev/mdev.seq file exists, mdev will wait for its value\n" \
-       "to match $SEQNUM variable. This prevents plug/unplug races.\n" \
-       "To activate this feature, create empty /dev/mdev.seq at boot.\n" \
-       "\n" \
-       "If /dev/mdev.log file exists, debug log will be appended to it." \
-
-#define mesg_trivial_usage \
-       "[y|n]" \
-
-#define mesg_full_usage "\n\n" \
-       "Control write access to your terminal\n" \
-       "	y	Allow write access to your terminal\n" \
-       "	n	Disallow write access to your terminal" \
-
-#define mkfs_ext2_trivial_usage \
-       "[-Fn] " \
-       "[-b BLK_SIZE] " \
-       "[-i INODE_RATIO] [-I INODE_SIZE] " \
-       "[-m RESERVED_PERCENT] " \
-       "[-L LABEL] " \
-       "BLOCKDEV [KBYTES]" \
-
-#define mkfs_ext2_full_usage "\n\n" \
-       "	-b BLK_SIZE	Block size, bytes" \
-     "\n	-F		Force" \
-     "\n	-i RATIO	Max number of files is filesystem_size / RATIO" \
-     "\n	-I BYTES	Inode size (min 128)" \
-     "\n	-L LBL		Volume label" \
-     "\n	-m PERCENT	Percent of blocks to reserve for admin" \
-     "\n	-n		Dry run" \
-
-#define mkfs_minix_trivial_usage \
-       "[-c | -l FILE] [-nXX] [-iXX] BLOCKDEV [KBYTES]" \
-
-#define mkfs_minix_full_usage "\n\n" \
-       "Make a MINIX filesystem\n" \
-     "\n	-c		Check device for bad blocks" \
-     "\n	-n [14|30]	Maximum length of filenames" \
-     "\n	-i INODES	Number of inodes for the filesystem" \
-     "\n	-l FILE		Read bad blocks list from FILE" \
-     "\n	-v		Make version 2 filesystem" \
-
-#define mkfs_reiser_trivial_usage \
-       "[-f] [-l LABEL] BLOCKDEV [4K-BLOCKS]" \
-
-#define mkfs_reiser_full_usage "\n\n" \
-       "Make a ReiserFS V3 filesystem\n" \
-     "\n	-f	Force" \
-     "\n	-l LBL	Volume label" \
-
-#define mkfs_vfat_trivial_usage \
-       "[-v] [-n LABEL] BLOCKDEV [KBYTES]" \
-
-#define mkfs_vfat_full_usage "\n\n" \
-       "Make a FAT32 filesystem\n" \
-     "\n	-v	Verbose" \
-     "\n	-n LBL	Volume label" \
-
-#define mkswap_trivial_usage \
-       "[-L LBL] BLOCKDEV [KBYTES]" \
-
-#define mkswap_full_usage "\n\n" \
-       "Prepare BLOCKDEV to be used as swap partition\n" \
-     "\n	-L LBL	Label" \
-
-#define more_trivial_usage \
-       "[FILE]..." \
-
-#define more_full_usage "\n\n" \
-       "View FILE (or stdin) one screenful at a time" \
-
- \
-
-#define more_example_usage \
-       "$ dmesg | more\n" \
-
-#define mount_trivial_usage \
-       "[OPTIONS] [-o OPT] DEVICE NODE" \
-
-#define mount_full_usage "\n\n" \
-       "Mount a filesystem. Filesystem autodetection requires /proc.\n" \
-     "\n	-a		Mount all filesystems in fstab" \
-	IF_FEATURE_MOUNT_FAKE( \
-	IF_FEATURE_MTAB_SUPPORT( \
-     "\n	-f		Update /etc/mtab, but don't mount" \
-	) \
-	IF_NOT_FEATURE_MTAB_SUPPORT( \
-     "\n	-f		Dry run" \
-	) \
-	) \
-	IF_FEATURE_MOUNT_HELPERS( \
-     "\n	-i		Don't run mount helper" \
-	) \
-	IF_FEATURE_MTAB_SUPPORT( \
-     "\n	-n		Don't update /etc/mtab" \
-	) \
-	IF_FEATURE_MOUNT_VERBOSE( \
-     "\n	-v		Verbose" \
-	) \
-     "\n	-r		Read-only mount" \
-     "\n	-t FSTYPE[,...]	Filesystem type(s)" \
-	IF_FEATURE_MOUNT_OTHERTAB( \
-     "\n	-T FILE		Read FILE instead of /etc/fstab" \
-	) \
-     "\n	-O OPT		Mount only filesystems with option OPT (-a only)" \
-     "\n-o OPT:" \
-	IF_FEATURE_MOUNT_LOOP( \
-     "\n	loop		Ignored (loop devices are autodetected)" \
-	) \
-	IF_FEATURE_MOUNT_FLAGS( \
-     "\n	[a]sync		Writes are [a]synchronous" \
-     "\n	[no]atime	Disable/enable updates to inode access times" \
-     "\n	[no]diratime	Disable/enable atime updates to directories" \
-     "\n	[no]relatime	Disable/enable atime updates relative to modification time" \
-     "\n	[no]dev		(Dis)allow use of special device files" \
-     "\n	[no]exec	(Dis)allow use of executable files" \
-     "\n	[no]suid	(Dis)allow set-user-id-root programs" \
-     "\n	[r]shared	Convert [recursively] to a shared subtree" \
-     "\n	[r]slave	Convert [recursively] to a slave subtree" \
-     "\n	[r]private	Convert [recursively] to a private subtree" \
-     "\n	[un]bindable	Make mount point [un]able to be bind mounted" \
-     "\n	[r]bind		Bind a file or directory [recursively] to another location" \
-     "\n	move		Relocate an existing mount point" \
-	) \
-     "\n	remount		Remount a mounted filesystem, changing flags" \
-     "\n	ro		Same as -r" \
-     "\n" \
-     "\nThere are filesystem-specific -o flags." \
-
- \
-
-#define mount_example_usage \
-       "$ mount\n" \
-       "/dev/hda3 on / type minix (rw)\n" \
-       "proc on /proc type proc (rw)\n" \
-       "devpts on /dev/pts type devpts (rw)\n" \
-       "$ mount /dev/fd0 /mnt -t msdos -o ro\n" \
-       "$ mount /tmp/diskimage /opt -t ext2 -o loop\n" \
-       "$ mount cd_image.iso mydir\n" \
-
-#define mount_notes_usage \
-       "Returns 0 for success, number of failed mounts for -a, or errno for one mount." \
-
-#define mountpoint_trivial_usage \
-       "[-q] { [-dn] DIR | -x DEVICE }" \
-
-#define mountpoint_full_usage "\n\n" \
-       "Check if DIR is a mountpoint\n" \
-     "\n	-q	Quiet" \
-     "\n	-d	Print major:minor of the filesystem" \
-     "\n	-n	Print device name of the filesystem" \
-     "\n	-x	Print major:minor of DEVICE" \
-
- \
-
-#define mountpoint_example_usage \
-       "$ mountpoint /proc\n" \
-       "/proc is not a mountpoint\n" \
-       "$ mountpoint /sys\n" \
-       "/sys is a mountpoint\n" \
-
-#define nologin_trivial_usage \
-	"" \
-
-#define nologin_full_usage "\n\n" \
-	"Politely refuse a login" \
-
-#define nsenter_trivial_usage \
-       "[OPTIONS] [PROG ARGS]" \
-
-#define nsenter_full_usage "\n" \
-     "\n	-t PID		Target process to get namespaces from" \
-     "\n	-m[FILE]	Enter mount namespace" \
-     "\n	-u[FILE]	Enter UTS namespace (hostname etc)" \
-     "\n	-i[FILE]	Enter System V IPC namespace" \
-     "\n	-n[FILE]	Enter network namespace" \
-     "\n	-p[FILE]	Enter pid namespace" \
-     "\n	-U[FILE]	Enter user namespace" \
-     "\n	-S UID		Set uid in entered namespace" \
-     "\n	-G GID		Set gid in entered namespace" \
-	IF_LONG_OPTS( \
-     "\n	--preserve-credentials	Don't touch uids or gids" \
-	) \
-     "\n	-r[DIR]		Set root directory" \
-     "\n	-w[DIR]		Set working directory" \
-     "\n	-F		Don't fork before exec'ing PROG" \
-
-#define pivot_root_trivial_usage \
-       "NEW_ROOT PUT_OLD" \
-
-#define pivot_root_full_usage "\n\n" \
-       "Move the current root file system to PUT_OLD and make NEW_ROOT\n" \
-       "the new root file system" \
-
-#define rdate_trivial_usage \
-       "[-s/-p] HOST" \
-
-#define rdate_full_usage "\n\n" \
-       "Set and print time from HOST using RFC 868\n" \
-     "\n	-s	Only set system time" \
-     "\n	-p	Only print time" \
-
-#define rdev_trivial_usage \
-       "" \
-
-#define rdev_full_usage "\n\n" \
-       "Print the device node associated with the filesystem mounted at '/'" \
-
- \
-
-#define rdev_example_usage \
-       "$ rdev\n" \
-       "/dev/mtdblock9 /\n" \
-
-#define readprofile_trivial_usage \
-       "[OPTIONS]" \
-
-#define readprofile_full_usage "\n\n" \
-       "	-m MAPFILE	(Default: /boot/System.map)" \
-     "\n	-p PROFILE	(Default: /proc/profile)" \
-     "\n	-M NUM		Set the profiling multiplier to NUM" \
-     "\n	-i		Print only info about the sampling step" \
-     "\n	-v		Verbose" \
-     "\n	-a		Print all symbols, even if count is 0" \
-     "\n	-b		Print individual histogram-bin counts" \
-     "\n	-s		Print individual counters within functions" \
-     "\n	-r		Reset all the counters (root only)" \
-     "\n	-n		Disable byte order auto-detection" \
-
-#define renice_trivial_usage \
-       "[-n] PRIORITY [[-p|g|u] ID...]..." \
-
-#define renice_full_usage "\n\n" \
-       "Change scheduling priority of a running process\n" \
-     "\n	-n	Add PRIORITY to current nice value" \
-     "\n		Without -n, nice value is set to PRIORITY" \
-     "\n	-p	Process ids (default)" \
-     "\n	-g	Process group ids" \
-     "\n	-u	Process user names" \
-
-#define rev_trivial_usage \
-	"[FILE]..." \
-
-#define rev_full_usage "\n\n" \
-	"Reverse lines of FILE" \
-
-#define rtcwake_trivial_usage \
-       "[-a | -l | -u] [-d DEV] [-m MODE] [-s SEC | -t TIME]" \
-
-#define rtcwake_full_usage "\n\n" \
-       "Enter a system sleep state until specified wakeup time\n" \
-     "\n	-a	Read clock mode from "ADJTIME_PATH" (default)" \
-     "\n	-l	Clock is set to local time" \
-     "\n	-u	Clock is set to UTC time" \
-     "\n	-d DEV	Specify the RTC device" \
-     "\n	-m MODE	Set sleep state (default: standby)" \
-     "\n	-s SEC	Set timeout in SEC seconds from now" \
-     "\n	-t TIME	Set timeout to TIME seconds from epoch" \
-
-#define script_trivial_usage \
-       "[-afq] [-t[FILE]] [-c PROG] [OUTFILE]" \
-
-#define script_full_usage "\n\n" \
-       "Default OUTFILE is 'typescript'" \
-     "\n" \
-     "\n	-a	Append output" \
-     "\n	-c PROG	Run PROG, not shell" \
-     "\n	-q	Quiet" \
-     "\n	-t[FILE] Send timing to stderr or FILE" \
-
-#define scriptreplay_trivial_usage \
-       "TIMINGFILE [TYPESCRIPT [DIVISOR]]" \
-
-#define scriptreplay_full_usage "\n\n" \
-       "Play back typescripts, using timing information" \
-
-#define setarch_trivial_usage \
-       "PERSONALITY [-R] PROG ARGS" \
-
-#define setarch_full_usage "\n\n" \
-       "PERSONALITY may be:" \
-   "\n""	linux32	Set 32bit uname emulation" \
-   "\n""	linux64	Set 64bit uname emulation" \
-   "\n" \
-   "\n""	-R	Disable address space randomization" \
-
- \
-
-#define linux32_trivial_usage NOUSAGE_STR \
-
-#define linux32_full_usage "" \
-
- \
-
-#define linux64_trivial_usage NOUSAGE_STR \
-
-#define linux64_full_usage "" \
-
-#define setpriv_trivial_usage \
-	"[OPTIONS] PROG ARGS" \
-
-#define setpriv_full_usage "\n\n" \
-       "Run PROG with different privilege settings\n" \
-	IF_FEATURE_SETPRIV_DUMP( \
-     "\n-d,--dump		Show current capabilities" \
-	) \
-     "\n--nnp,--no-new-privs	Ignore setuid/setgid bits and file capabilities" \
-	IF_FEATURE_SETPRIV_CAPABILITIES( \
-     "\n--inh-caps CAP,CAP	Set inheritable capabilities" \
-     "\n--ambient-caps CAP,CAP	Set ambient capabilities" \
-	) \
-
-#define setsid_trivial_usage \
-       "[-c] PROG ARGS" \
-
-#define setsid_full_usage "\n\n" \
-       "Run PROG in a new session. PROG will have no controlling terminal\n" \
-       "and will not be affected by keyboard signals (^C etc).\n" \
-     "\n	-c	Set controlling terminal to stdin" \
-
-#define swapon_trivial_usage \
-       "[-a] [-e]" IF_FEATURE_SWAPON_DISCARD(" [-d[POL]]") IF_FEATURE_SWAPON_PRI(" [-p PRI]") " [DEVICE]" \
-
-#define swapon_full_usage "\n\n" \
-       "Start swapping on DEVICE\n" \
-     "\n	-a	Start swapping on all swap devices" \
-	IF_FEATURE_SWAPON_DISCARD( \
-     "\n	-d[POL]	Discard blocks at swapon (POL=once)," \
-     "\n		as freed (POL=pages), or both (POL omitted)" \
-	) \
-     "\n	-e	Silently skip devices that do not exist" \
-	IF_FEATURE_SWAPON_PRI( \
-     "\n	-p PRI	Set swap device priority" \
-	) \
-
- \
-
-#define swapoff_trivial_usage \
-       "[-a] [DEVICE]" \
-
-#define swapoff_full_usage "\n\n" \
-       "Stop swapping on DEVICE\n" \
-     "\n	-a	Stop swapping on all swap devices" \
-
-#define switch_root_trivial_usage \
-       "[-c CONSOLE_DEV] NEW_ROOT NEW_INIT [ARGS]" \
-
-#define switch_root_full_usage "\n\n" \
-       "Free initramfs and switch to another root fs:\n" \
-       "chroot to NEW_ROOT, delete all in /, move NEW_ROOT to /,\n" \
-       "execute NEW_INIT. PID must be 1. NEW_ROOT must be a mountpoint.\n" \
-     "\n	-c DEV	Reopen stdio to DEV after switch" \
-
-#define run_init_trivial_usage \
-       "[-d CAP,CAP...] [-n] [-c CONSOLE_DEV] NEW_ROOT NEW_INIT [ARGS]" \
-
-#define run_init_full_usage "\n\n" \
-       "Free initramfs and switch to another root fs:\n" \
-       "chroot to NEW_ROOT, delete all in /, move NEW_ROOT to /,\n" \
-       "execute NEW_INIT. PID must be 1. NEW_ROOT must be a mountpoint.\n" \
-     "\n	-c DEV	Reopen stdio to DEV after switch" \
-     "\n	-d CAPS	Drop capabilities" \
-     "\n	-n	Dry run" \
-
-#define taskset_trivial_usage \
-       "[-ap] [HEXMASK"IF_FEATURE_TASKSET_CPULIST(" | -c LIST")"] { PID | PROG ARGS }" \
-
-#define taskset_full_usage "\n\n" \
-       "Set or get CPU affinity\n" \
-     "\n	-p	Operate on PID" \
-     "\n	-a	Operate on all threads" \
-     "\n	-c	Affinity is a list, not mask" \
-
- \
-
-#define taskset_example_usage \
-       "$ taskset 0x7 ./dgemm_test&\n" \
-       "$ taskset -p 0x1 $!\n" \
-       "pid 4790's current affinity mask: 7\n" \
-       "pid 4790's new affinity mask: 1\n" \
-       "$ taskset 0x7 /bin/sh -c './taskset -p 0x1 $$'\n" \
-       "pid 6671's current affinity mask: 1\n" \
-       "pid 6671's new affinity mask: 1\n" \
-       "$ taskset -p 1\n" \
-       "pid 1's current affinity mask: 3\n" \
-
-#define uevent_trivial_usage \
-       "[PROG ARGS]" \
-
-#define uevent_full_usage "\n\n" \
-       "uevent runs PROG for every netlink notification." \
-   "\n""PROG's environment contains data passed from the kernel." \
-   "\n""Typical usage (daemon for dynamic device node creation):" \
-   "\n""	# uevent mdev & mdev -s" \
-
-#define umount_trivial_usage \
-       "[-rlf"IF_FEATURE_MTAB_SUPPORT("m")IF_FEATURE_MOUNT_LOOP("d")IF_FEATURE_UMOUNT_ALL("a")"] [-t FSTYPE] FILESYSTEM|DIRECTORY" \
-
-#define umount_full_usage "\n\n" \
-       "Unmount filesystems\n" \
-	IF_FEATURE_UMOUNT_ALL( \
-     "\n	-a	Unmount all filesystems" IF_FEATURE_MTAB_SUPPORT(" in /etc/mtab") \
-	) \
-	IF_FEATURE_MTAB_SUPPORT( \
-     "\n	-n	Don't erase /etc/mtab entries" \
-	) \
-     "\n	-r	Remount devices read-only if mount is busy" \
-     "\n	-l	Lazy umount (detach filesystem)" \
-     "\n	-f	Force umount (i.e., unreachable NFS server)" \
-	IF_FEATURE_MOUNT_LOOP( \
-     "\n	-d	Free loop device if it has been used" \
-	) \
-     "\n	-t FSTYPE[,...]	Unmount only these filesystem type(s)" \
-
- \
-
-#define umount_example_usage \
-       "$ umount /dev/hdc1\n" \
-
-#define unshare_trivial_usage \
-       "[OPTIONS] [PROG ARGS]" \
-
-#define unshare_full_usage "\n" \
-     "\n	-m,--mount[=FILE]	Unshare mount namespace" \
-     "\n	-u,--uts[=FILE]		Unshare UTS namespace (hostname etc.)" \
-     "\n	-i,--ipc[=FILE]		Unshare System V IPC namespace" \
-     "\n	-n,--net[=FILE]		Unshare network namespace" \
-     "\n	-p,--pid[=FILE]		Unshare PID namespace" \
-     "\n	-U,--user[=FILE]	Unshare user namespace" \
-     "\n	-f			Fork before execing PROG" \
-     "\n	-r			Map current user to root (implies -U)" \
-     "\n	--mount-proc[=DIR]	Mount /proc filesystem first (implies -m)" \
-     "\n	--propagation slave|shared|private|unchanged" \
-     "\n				Modify mount propagation in mount namespace" \
-     "\n	--setgroups allow|deny	Control the setgroups syscall in user namespaces" \
-
-#define uuidgen_trivial_usage \
-       "" \
-
-#define uuidgen_full_usage "\n\n" \
-       "Generate a random UUID" \
-
-#define wall_trivial_usage \
-	"[FILE]" \
-
-#define wall_full_usage "\n\n" \
-	"Write content of FILE or stdin to all logged-in users" \
-
- \
-
-#define wall_sample_usage \
-	"echo foo | wall\n" \
-	"wall ./mymessage" \
 
 
 #define busybox_notes_usage \

@@ -384,9 +384,6 @@ fn addUpdateSrc(
     const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
 
     gen_build_files.addPrefixedDirectoryArg("--base-dir=", busybox_dep.path(""));
-    inline for (&busybox_kbuild_dirs) |bbpath| {
-        gen_build_files.addPrefixedDirectoryArg("--input-dir=", busybox_dep.path(bbpath));
-    }
 
     update_src_step.addCopyFileToSource(kconfig_zon, b.fmt("{s}/{s}", .{ path, "KConfig.zon" }));
 
@@ -412,39 +409,6 @@ fn addUpdateSrc(
     );
     update_src_step.addCopyFileToSource(usage_h, b.fmt("{s}/include/{s}", .{ path, "usage.h" }));
 }
-
-const busybox_kbuild_dirs = .{
-    "applets",
-    "archival",
-    "archival/libarchive",
-    "console-tools",
-    "coreutils",
-    "coreutils/libcoreutils",
-    "debianutils",
-    "e2fsprogs",
-    "editors",
-    "findutils",
-    "init",
-    "klibc-utils",
-    "libbb",
-    "libbb/yescrypt",
-    "libpwdgrp",
-    "loginutils",
-    "mailutils",
-    "miscutils",
-    "modutils",
-    "networking",
-    "networking/libiproute",
-    "networking/udhcp",
-    "printutils",
-    "procps",
-    "runit",
-    "selinux",
-    "shell",
-    "sysklogd",
-    "util-linux",
-    "util-linux/volume_id",
-};
 
 const flags: []const []const u8 = &.{
     "-D_GNU_SOURCE",
