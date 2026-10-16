@@ -29,7 +29,7 @@ container image, using [https://codeberg.org/jeffective/oci](https://codeberg.or
 ```shell
 $ zig build oci-archive -Dtarget=x86_64-linux-musl
 $ skopeo copy oci-archive:zig-out/bin/oci-image.tar containers-storage:codeberg.org/dasimmet/busybox:latest
-$ docker run -it --rm codeberg.org/dasimmet/busybox:latest
+$ podman run -it --rm codeberg.org/dasimmet/busybox:latest
 / # ls -alsh /bin/
 total 7M     
   12.0K drwxrwxr-x    2 0        0          12.0K Jan  1  1970 .
