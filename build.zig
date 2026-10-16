@@ -325,6 +325,7 @@ pub fn build(b: *Build) !void {
             "build.zig",
             "build.zig.zon",
             "src",
+            "example",
         }),
         .check = fmtcheck,
     });
