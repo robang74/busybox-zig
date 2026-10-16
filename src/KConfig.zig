@@ -127,34 +127,34 @@ pub const OptKeyValue = struct {
 
 pub const Options = []const OptKeyValue;
 
-/// A range bound on an integer option (an integer value or reference to another config symbol).
-pub const Bound = union(enum) {
-    int: i64,
-    symbol: []const u8,
-
-    pub fn resolve(self: Bound, map: Result.Map) ?i64 {
-        return switch (self) {
-            .int => |v| v,
-            .symbol => |s| if (map.get(s)) |val| switch (val) {
-                .INT => |v| v,
-                .HEX => |h| std.fmt.parseInt(i64, h, 16) catch null,
-                else => null,
-            } else null,
-        };
-    }
-
-    pub fn symbolOrNull(self: Bound) ?[]const u8 {
-        return switch (self) {
-            .symbol => |s| s,
-            .int => null,
-        };
-    }
-};
-
 /// Range constraint on an integer option (`range <min> <max>`).
 pub const Range = struct {
     min: Bound,
     max: Bound,
+
+    /// A range bound on an integer option (an integer value or reference to another config symbol).
+    pub const Bound = union(enum) {
+        int: i64,
+        symbol: []const u8,
+
+        pub fn resolve(self: Bound, map: Result.Map) ?i64 {
+            return switch (self) {
+                .int => |v| v,
+                .symbol => |s| if (map.get(s)) |val| switch (val) {
+                    .INT => |v| v,
+                    .HEX => |h| std.fmt.parseInt(i64, h, 16) catch null,
+                    else => null,
+                } else null,
+            };
+        }
+
+        pub fn symbolOrNull(self: Bound) ?[]const u8 {
+            return switch (self) {
+                .symbol => |s| s,
+                .int => null,
+            };
+        }
+    };
 };
 
 /// A prerequisite option dependency (`depends on [!]option`).
@@ -225,6 +225,448 @@ pub const CFile = struct {
         return any_positive_satisfied;
     }
 };
+
+/// Evaluates whether an option's prerequisite dependencies are satisfied.
+fn areDependenciesSatisfied(dependencies: []const Dependency, map: Result.Map) bool {
+    if (dependencies.len == 0) return true;
+
+    // Check negated dependencies: all negated dependencies must be satisfied (!X means X must be false)
+    for (dependencies) |dep| {
+        if (dep.negated) {
+            if (map.get(dep.option)) |val| {
+                switch (val) {
+                    .BOOL => if (val.BOOL) return false,
+                    else => {},
+                }
+            }
+        }
+    }
+
+    // Check positive dependencies: at least one positive dependency must be satisfied (supports OR expressions)
+    var has_positive = false;
+    var any_positive_satisfied = false;
+    for (dependencies) |dep| {
+        if (!dep.negated) {
+            has_positive = true;
+            if (map.get(dep.option)) |val| {
+                switch (val) {
+                    .BOOL => if (val.BOOL) {
+                        any_positive_satisfied = true;
+                        break;
+                    },
+                    else => {},
+                }
+            }
+        }
+    }
+
+    if (has_positive and !any_positive_satisfied) {
+        return false;
+    }
+
+    return true;
+}
+
+/// result of all options added to std.Build
+pub const Result = struct {
+    const Map = std.array_hash_map.String(OptValue);
+
+    map: Map,
+
+    pub fn init(allocator: std.mem.Allocator) !@This() {
+        return .{ .map = try Map.init(allocator, &.{}, &.{}) };
+    }
+
+    pub fn put(self: *@This(), allocator: std.mem.Allocator, key: []const u8, value: OptValue) !void {
+        try self.map.put(allocator, key, value);
+    }
+
+    pub fn get(self: @This(), key: []const u8) ?OptValue {
+        return self.map.get(key);
+    }
+
+    pub fn toZon(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
+        // Format active configuration into a line-delimited config file (removing JSON concept)
+        var config_list = std.ArrayList(OptKeyValue).empty;
+        defer config_list.deinit(allocator);
+
+        var it = self.map.iterator();
+        while (it.next()) |entry| {
+            try config_list.append(allocator, .{ entry.key_ptr.*, entry.value_ptr.* });
+        }
+
+        std.mem.sort(OptKeyValue, config_list.items, {}, struct {
+            fn lessThan(_: void, a: OptKeyValue, b: OptKeyValue) bool {
+                return std.mem.order(u8, a[0], b[0]) == .lt;
+            }
+        }.lessThan);
+
+        var config_text = std.Io.Writer.Allocating.init(allocator);
+        try std.zon.stringify.serialize(config_list.items, .{}, &config_text.writer);
+        return config_text.toOwnedSlice();
+    }
+
+    pub fn toDotConfig(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
+        var out = std.Io.Writer.Allocating.init(allocator);
+        var it = self.map.iterator();
+        while (it.next()) |entry| {
+            const key = entry.key_ptr.*;
+            switch (entry.value_ptr.*) {
+                .BOOL => |b| {
+                    if (b) {
+                        try out.writer.print("CONFIG_{s}=y\n", .{key});
+                    } else {
+                        try out.writer.print("# CONFIG_{s} is not set\n", .{key});
+                    }
+                },
+                .TRISTATE => |tri| {
+                    switch (tri) {
+                        .yes => try out.writer.print("CONFIG_{s}=y\n", .{key}),
+                        .no, .unset => try out.writer.print("# CONFIG_{s} is not set\n", .{key}),
+                    }
+                },
+                .STRING => |s| {
+                    try out.writer.print("CONFIG_{s}=\"{s}\"\n", .{ key, s });
+                },
+                .INT => |i| {
+                    try out.writer.print("CONFIG_{s}={d}\n", .{ key, i });
+                },
+                .HEX => |h| {
+                    try out.writer.print("CONFIG_{s}=0x{s}\n", .{ key, h });
+                },
+            }
+        }
+        return out.toOwnedSlice();
+    }
+};
+
+pub const AddOptionsError = error{
+    OutOfRange,
+    OutOfMemory,
+    InvalidUserInput,
+};
+
+/// Populates an active configuration map using `std.Build` options with sane defaults
+/// based on the provided baseline result and prerequisite dependency constraints.
+pub fn addOptions(
+    self: @This(),
+    b: *std.Build,
+    baseline: Result,
+) AddOptionsError!Result {
+    const zon_config = b.option([]const u8, "kconfigzonfile", "load kconfig from a saved zon file");
+    const dot_config = b.option([]const u8, "kconfigfile", "load kconfig from a saved .config file");
+
+    if (zon_config != null and dot_config != null) {
+        std.log.err("cannot specify both -Dkconfigzonfile and -Dkconfigfile", .{});
+        b.invalid_user_input = true;
+        return error.InvalidUserInput;
+    }
+
+    var map = baseline.map;
+
+    if (zon_config) |kconfig| {
+        const lazy_path: std.Build.LazyPath = if (std.fs.path.isAbsolute(kconfig))
+            b.graph.cwdRelativePath(kconfig)
+        else
+            b.path(kconfig);
+        b.dependOnFileContents(lazy_path);
+
+        const config_bytes = std.Io.Dir.cwd().readFileAllocOptions(b.graph.io, kconfig, b.allocator, .unlimited, .@"1", 0) catch |err| {
+            std.log.err("read config file '{s}': {}", .{ kconfig, err });
+            b.invalid_user_input = true;
+            return error.InvalidUserInput;
+        };
+
+        const parsed_options = parseZonConfig(b.allocator, config_bytes) catch |err| {
+            std.log.err("parse config file '{s}': {}", .{ kconfig, err });
+            b.invalid_user_input = true;
+            return error.InvalidUserInput;
+        };
+
+        for (parsed_options) |entry| {
+            try map.put(b.allocator, entry[0], entry[1]);
+        }
+    } else if (dot_config) |kconfig| {
+        const lazy_path: std.Build.LazyPath = if (std.fs.path.isAbsolute(kconfig))
+            b.graph.cwdRelativePath(kconfig)
+        else
+            b.path(kconfig);
+        b.dependOnFileContents(lazy_path);
+
+        const config_bytes = std.Io.Dir.cwd().readFileAllocOptions(b.graph.io, kconfig, b.allocator, .unlimited, .@"1", 0) catch |err| {
+            std.log.err("read config file '{s}': {}", .{ kconfig, err });
+            b.invalid_user_input = true;
+            return error.InvalidUserInput;
+        };
+
+        self.parseKConfigFile(b.allocator, config_bytes, &map) catch |err| {
+            std.log.err("parse config file '{s}': {}", .{ kconfig, err });
+            b.invalid_user_input = true;
+            return error.InvalidUserInput;
+        };
+    }
+
+    return try self.resolveDefaultOptions(b, &map);
+}
+
+/// Evaluates options and applies defaults, user overrides, and dependency constraints.
+/// If `map` already contains options (from baseline overrides or a loaded config file), those configured values are used,
+/// while missing (partial) options receive their appropriate default values.
+pub fn resolveDefaultOptions(
+    self: @This(),
+    b: *std.Build,
+    map: *Result.Map,
+) AddOptionsError!Result {
+    var selected = std.StringHashMap(void).init(b.allocator);
+    defer selected.deinit();
+
+    for (self.options) |opt| {
+        if (map.get(opt.name)) |val| {
+            if (val == .BOOL and val.BOOL) {
+                for (opt.selects) |sel| {
+                    try selected.put(sel, {});
+                }
+            }
+        }
+    }
+
+    for (self.options) |option| {
+        const is_selected = selected.contains(option.name);
+        const deps_satisfied = areDependenciesSatisfied(option.depdendencies, map.*);
+        const config_val = map.get(option.name);
+
+        switch (option.type) {
+            .BOOL => {
+                const user_override = b.option(bool, option.name, option.help);
+                const baseline_default: bool = if (option.default) |d| d.BOOL else false;
+
+                const value = if (user_override) |val|
+                    val
+                else if (is_selected)
+                    true
+                else if (!deps_satisfied)
+                    false
+                else if (config_val) |cv|
+                    cv.BOOL
+                else
+                    baseline_default;
+
+                try map.put(b.allocator, option.name, .{ .BOOL = value });
+                if (value) {
+                    for (option.selects) |sel| {
+                        try selected.put(sel, {});
+                    }
+                }
+            },
+            .STRING => {
+                const user_override = b.option([]const u8, option.name, option.help);
+                const default_str = if (option.default) |d| d.STRING else "";
+                const value = if (user_override) |val|
+                    val
+                else if (!deps_satisfied)
+                    ""
+                else if (config_val) |cv|
+                    cv.STRING
+                else
+                    default_str;
+
+                try map.put(b.allocator, option.name, .{ .STRING = value });
+            },
+            .INT => {
+                const user_override = b.option(i64, option.name, option.help);
+                const default_int = if (option.default) |d| d.INT else 0;
+                const value = if (user_override) |val|
+                    val
+                else if (!deps_satisfied)
+                    0
+                else if (config_val) |cv|
+                    cv.INT
+                else
+                    default_int;
+
+                if (deps_satisfied and (user_override != null or config_val != null)) {
+                    if (option.range) |range| {
+                        const min_val = range.min.resolve(map.*);
+                        const max_val = range.max.resolve(map.*);
+
+                        if (min_val) |min| {
+                            if (value < min) {
+                                b.invalid_user_input = true;
+                                std.log.err("Option '{s}' value {d} is less than range minimum {d}", .{ option.name, value, min });
+                                std.log.err("Range: {any}", .{range});
+                                return error.OutOfRange;
+                            }
+                        }
+                        if (max_val) |max| {
+                            if (value > max) {
+                                b.invalid_user_input = true;
+                                std.log.err("Option '{s}' value {d} is greater than range maximum {d}", .{ option.name, value, max });
+                                std.log.err("Range: {any}", .{range});
+                                return error.OutOfRange;
+                            }
+                        }
+                    }
+                }
+
+                try map.put(b.allocator, option.name, .{ .INT = value });
+            },
+            .HEX => {
+                const user_override = b.option([]const u8, option.name, option.help);
+                const default_hex = if (option.default) |d| d.HEX else "";
+                const value = if (user_override) |val|
+                    val
+                else if (!deps_satisfied)
+                    ""
+                else if (config_val) |cv|
+                    cv.HEX
+                else
+                    default_hex;
+
+                try map.put(b.allocator, option.name, .{ .HEX = value });
+            },
+            .TRISTATE => {
+                const default_tri = if (option.default) |d| d.TRISTATE else .unset;
+                const value = if (!deps_satisfied)
+                    .no
+                else if (config_val) |cv|
+                    cv.TRISTATE
+                else
+                    default_tri;
+                try map.put(b.allocator, option.name, .{ .TRISTATE = value });
+            },
+        }
+    }
+    return .{
+        .map = map.*,
+    };
+}
+
+pub fn parseZonConfig(allocator: std.mem.Allocator, source: [:0]const u8) !Options {
+    var diag: std.zon.parse.Diagnostics = undefined;
+    return std.zon.parse.fromSlice(Options, .{
+        .source = source,
+        .gpa = allocator,
+        .arena = allocator,
+        .diagnostics = &diag,
+    });
+}
+
+pub fn parseKConfigFile(self: @This(), allocator: std.mem.Allocator, source: []const u8, map: *Result.Map) !void {
+    var opt_types = std.StringHashMap(OptType).init(allocator);
+    defer opt_types.deinit();
+    try opt_types.ensureTotalCapacity(@intCast(self.options.len));
+    for (self.options) |opt| {
+        opt_types.putAssumeCapacity(opt.name, opt.type);
+    }
+
+    var lines = std.mem.splitScalar(u8, source, '\n');
+    while (lines.next()) |line| {
+        const trimmed = std.mem.trim(u8, line, " \t\r");
+        if (trimmed.len == 0) continue;
+
+        if (trimmed[0] == '#') {
+            var after_hash = trimmed[1..];
+            if (after_hash.len > 0 and after_hash[0] == ' ') after_hash = after_hash[1..];
+            if (std.mem.indexOf(u8, after_hash, " is not set")) |idx| {
+                var name = std.mem.trim(u8, after_hash[0..idx], " \t");
+                if (std.mem.startsWith(u8, name, "CONFIG_")) name = name["CONFIG_".len..];
+                if (name.len == 0) continue;
+
+                if (opt_types.get(name)) |opt_type| {
+                    switch (opt_type) {
+                        .BOOL => try map.put(allocator, name, .{ .BOOL = false }),
+                        .TRISTATE => try map.put(allocator, name, .{ .TRISTATE = .no }),
+                        .STRING => try map.put(allocator, name, .{ .STRING = "" }),
+                        .INT => try map.put(allocator, name, .{ .INT = 0 }),
+                        .HEX => try map.put(allocator, name, .{ .HEX = "" }),
+                    }
+                } else {
+                    try map.put(allocator, name, .{ .BOOL = false });
+                }
+            }
+            continue;
+        }
+
+        const eq_idx = std.mem.indexOfScalar(u8, trimmed, '=') orelse continue;
+        const key_raw = std.mem.trim(u8, trimmed[0..eq_idx], " \t");
+        const val_raw = std.mem.trim(u8, trimmed[eq_idx + 1 ..], " \t");
+
+        const name = if (std.mem.startsWith(u8, key_raw, "CONFIG_"))
+            key_raw["CONFIG_".len..]
+        else
+            key_raw;
+        if (name.len == 0) continue;
+
+        if (opt_types.get(name)) |opt_type| {
+            switch (opt_type) {
+                .BOOL => {
+                    const b_val = std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "1");
+                    try map.put(allocator, name, .{ .BOOL = b_val });
+                },
+                .TRISTATE => {
+                    const tri_val: @TypeOf(@as(OptValue, undefined).TRISTATE) =
+                        if (std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "m") or std.mem.eql(u8, val_raw, "1"))
+                            .yes
+                        else
+                            .no;
+                    try map.put(allocator, name, .{ .TRISTATE = tri_val });
+                },
+                .STRING => {
+                    const str = try unquoteString(allocator, val_raw);
+                    try map.put(allocator, name, .{ .STRING = str });
+                },
+                .INT => {
+                    const int_val = std.fmt.parseInt(i64, val_raw, 0) catch 0;
+                    try map.put(allocator, name, .{ .INT = int_val });
+                },
+                .HEX => {
+                    var hex_val = val_raw;
+                    if (std.mem.startsWith(u8, hex_val, "0x") or std.mem.startsWith(u8, hex_val, "0X")) {
+                        hex_val = hex_val[2..];
+                    }
+                    try map.put(allocator, name, .{ .HEX = hex_val });
+                },
+            }
+        } else {
+            if (std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "1")) {
+                try map.put(allocator, name, .{ .BOOL = true });
+            } else if (std.mem.eql(u8, val_raw, "n") or std.mem.eql(u8, val_raw, "0")) {
+                try map.put(allocator, name, .{ .BOOL = false });
+            } else if (val_raw.len >= 2 and val_raw[0] == '"' and val_raw[val_raw.len - 1] == '"') {
+                const str = try unquoteString(allocator, val_raw);
+                try map.put(allocator, name, .{ .STRING = str });
+            } else if (std.fmt.parseInt(i64, val_raw, 0)) |int_val| {
+                try map.put(allocator, name, .{ .INT = int_val });
+            } else |_| {
+                try map.put(allocator, name, .{ .STRING = val_raw });
+            }
+        }
+    }
+}
+
+fn unquoteString(allocator: std.mem.Allocator, raw: []const u8) ![]const u8 {
+    if (raw.len >= 2 and raw[0] == '"' and raw[raw.len - 1] == '"') {
+        const inner = raw[1 .. raw.len - 1];
+        if (std.mem.indexOfScalar(u8, inner, '\\') == null) {
+            return inner;
+        }
+        var buf = try allocator.alloc(u8, inner.len);
+        var i: usize = 0;
+        var j: usize = 0;
+        while (i < inner.len) {
+            if (inner[i] == '\\' and i + 1 < inner.len) {
+                i += 1;
+                buf[j] = inner[i];
+            } else {
+                buf[j] = inner[i];
+            }
+            j += 1;
+            i += 1;
+        }
+        return buf[0..j];
+    }
+    return raw;
+}
 
 /// Builder struct that parses Kconfig lines and Kbuild sources during `zig build update-src`.
 pub const Wip = struct {
@@ -1050,7 +1492,7 @@ pub const Wip = struct {
         };
     }
 
-    fn parseBound(self: *Wip, token: []const u8) !Bound {
+    fn parseBound(self: *Wip, token: []const u8) !Range.Bound {
         const trimmed = std.mem.trim(u8, token, &std.ascii.whitespace);
         const unquoted = if (trimmed.len >= 2 and
             ((trimmed[0] == '"' and trimmed[trimmed.len - 1] == '"') or
@@ -1362,448 +1804,6 @@ fn topologicalSort(allocator: std.mem.Allocator, options: []Option) ![]Option {
     }
 
     return result;
-}
-
-/// Evaluates whether an option's prerequisite dependencies are satisfied.
-fn areDependenciesSatisfied(dependencies: []const Dependency, map: Result.Map) bool {
-    if (dependencies.len == 0) return true;
-
-    // Check negated dependencies: all negated dependencies must be satisfied (!X means X must be false)
-    for (dependencies) |dep| {
-        if (dep.negated) {
-            if (map.get(dep.option)) |val| {
-                switch (val) {
-                    .BOOL => if (val.BOOL) return false,
-                    else => {},
-                }
-            }
-        }
-    }
-
-    // Check positive dependencies: at least one positive dependency must be satisfied (supports OR expressions)
-    var has_positive = false;
-    var any_positive_satisfied = false;
-    for (dependencies) |dep| {
-        if (!dep.negated) {
-            has_positive = true;
-            if (map.get(dep.option)) |val| {
-                switch (val) {
-                    .BOOL => if (val.BOOL) {
-                        any_positive_satisfied = true;
-                        break;
-                    },
-                    else => {},
-                }
-            }
-        }
-    }
-
-    if (has_positive and !any_positive_satisfied) {
-        return false;
-    }
-
-    return true;
-}
-
-/// result of all options added to std.Build
-pub const Result = struct {
-    const Map = std.array_hash_map.String(OptValue);
-
-    map: Map,
-
-    pub fn init(allocator: std.mem.Allocator) !@This() {
-        return .{ .map = try Map.init(allocator, &.{}, &.{}) };
-    }
-
-    pub fn put(self: *@This(), allocator: std.mem.Allocator, key: []const u8, value: OptValue) !void {
-        try self.map.put(allocator, key, value);
-    }
-
-    pub fn get(self: @This(), key: []const u8) ?OptValue {
-        return self.map.get(key);
-    }
-
-    pub fn toZon(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
-        // Format active configuration into a line-delimited config file (removing JSON concept)
-        var config_list = std.ArrayList(OptKeyValue).empty;
-        defer config_list.deinit(allocator);
-
-        var it = self.map.iterator();
-        while (it.next()) |entry| {
-            try config_list.append(allocator, .{ entry.key_ptr.*, entry.value_ptr.* });
-        }
-
-        std.mem.sort(OptKeyValue, config_list.items, {}, struct {
-            fn lessThan(_: void, a: OptKeyValue, b: OptKeyValue) bool {
-                return std.mem.order(u8, a[0], b[0]) == .lt;
-            }
-        }.lessThan);
-
-        var config_text = std.Io.Writer.Allocating.init(allocator);
-        try std.zon.stringify.serialize(config_list.items, .{}, &config_text.writer);
-        return config_text.toOwnedSlice();
-    }
-
-    pub fn toDotConfig(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
-        var out = std.Io.Writer.Allocating.init(allocator);
-        var it = self.map.iterator();
-        while (it.next()) |entry| {
-            const key = entry.key_ptr.*;
-            switch (entry.value_ptr.*) {
-                .BOOL => |b| {
-                    if (b) {
-                        try out.writer.print("CONFIG_{s}=y\n", .{key});
-                    } else {
-                        try out.writer.print("# CONFIG_{s} is not set\n", .{key});
-                    }
-                },
-                .TRISTATE => |tri| {
-                    switch (tri) {
-                        .yes => try out.writer.print("CONFIG_{s}=y\n", .{key}),
-                        .no, .unset => try out.writer.print("# CONFIG_{s} is not set\n", .{key}),
-                    }
-                },
-                .STRING => |s| {
-                    try out.writer.print("CONFIG_{s}=\"{s}\"\n", .{ key, s });
-                },
-                .INT => |i| {
-                    try out.writer.print("CONFIG_{s}={d}\n", .{ key, i });
-                },
-                .HEX => |h| {
-                    try out.writer.print("CONFIG_{s}=0x{s}\n", .{ key, h });
-                },
-            }
-        }
-        return out.toOwnedSlice();
-    }
-};
-
-pub const AddOptionsError = error{
-    OutOfRange,
-    OutOfMemory,
-    InvalidUserInput,
-};
-
-/// Populates an active configuration map using `std.Build` options with sane defaults
-/// based on the provided baseline result and prerequisite dependency constraints.
-pub fn addOptions(
-    self: @This(),
-    b: *std.Build,
-    baseline: Result,
-) AddOptionsError!Result {
-    const zon_config = b.option([]const u8, "kconfigzonfile", "load kconfig from a saved zon file");
-    const dot_config = b.option([]const u8, "kconfigfile", "load kconfig from a saved .config file");
-
-    if (zon_config != null and dot_config != null) {
-        std.log.err("cannot specify both -Dkconfigzonfile and -Dkconfigfile", .{});
-        b.invalid_user_input = true;
-        return error.InvalidUserInput;
-    }
-
-    var map = baseline.map;
-
-    if (zon_config) |kconfig| {
-        const lazy_path: std.Build.LazyPath = if (std.fs.path.isAbsolute(kconfig))
-            b.graph.cwdRelativePath(kconfig)
-        else
-            b.path(kconfig);
-        b.dependOnFileContents(lazy_path);
-
-        const config_bytes = std.Io.Dir.cwd().readFileAllocOptions(b.graph.io, kconfig, b.allocator, .unlimited, .@"1", 0) catch |err| {
-            std.log.err("read config file '{s}': {}", .{ kconfig, err });
-            b.invalid_user_input = true;
-            return error.InvalidUserInput;
-        };
-
-        const parsed_options = parseZonConfig(b.allocator, config_bytes) catch |err| {
-            std.log.err("parse config file '{s}': {}", .{ kconfig, err });
-            b.invalid_user_input = true;
-            return error.InvalidUserInput;
-        };
-
-        for (parsed_options) |entry| {
-            try map.put(b.allocator, entry[0], entry[1]);
-        }
-    } else if (dot_config) |kconfig| {
-        const lazy_path: std.Build.LazyPath = if (std.fs.path.isAbsolute(kconfig))
-            b.graph.cwdRelativePath(kconfig)
-        else
-            b.path(kconfig);
-        b.dependOnFileContents(lazy_path);
-
-        const config_bytes = std.Io.Dir.cwd().readFileAllocOptions(b.graph.io, kconfig, b.allocator, .unlimited, .@"1", 0) catch |err| {
-            std.log.err("read config file '{s}': {}", .{ kconfig, err });
-            b.invalid_user_input = true;
-            return error.InvalidUserInput;
-        };
-
-        self.parseKConfigFile(b.allocator, config_bytes, &map) catch |err| {
-            std.log.err("parse config file '{s}': {}", .{ kconfig, err });
-            b.invalid_user_input = true;
-            return error.InvalidUserInput;
-        };
-    }
-
-    return try self.resolveDefaultOptions(b, &map);
-}
-
-/// Evaluates options and applies defaults, user overrides, and dependency constraints.
-/// If `map` already contains options (from baseline overrides or a loaded config file), those configured values are used,
-/// while missing (partial) options receive their appropriate default values.
-pub fn resolveDefaultOptions(
-    self: @This(),
-    b: *std.Build,
-    map: *Result.Map,
-) AddOptionsError!Result {
-    var selected = std.StringHashMap(void).init(b.allocator);
-    defer selected.deinit();
-
-    for (self.options) |opt| {
-        if (map.get(opt.name)) |val| {
-            if (val == .BOOL and val.BOOL) {
-                for (opt.selects) |sel| {
-                    try selected.put(sel, {});
-                }
-            }
-        }
-    }
-
-    for (self.options) |option| {
-        const is_selected = selected.contains(option.name);
-        const deps_satisfied = areDependenciesSatisfied(option.depdendencies, map.*);
-        const config_val = map.get(option.name);
-
-        switch (option.type) {
-            .BOOL => {
-                const user_override = b.option(bool, option.name, option.help);
-                const baseline_default: bool = if (option.default) |d| d.BOOL else false;
-
-                const value = if (user_override) |val|
-                    val
-                else if (is_selected)
-                    true
-                else if (!deps_satisfied)
-                    false
-                else if (config_val) |cv|
-                    cv.BOOL
-                else
-                    baseline_default;
-
-                try map.put(b.allocator, option.name, .{ .BOOL = value });
-                if (value) {
-                    for (option.selects) |sel| {
-                        try selected.put(sel, {});
-                    }
-                }
-            },
-            .STRING => {
-                const user_override = b.option([]const u8, option.name, option.help);
-                const default_str = if (option.default) |d| d.STRING else "";
-                const value = if (user_override) |val|
-                    val
-                else if (!deps_satisfied)
-                    ""
-                else if (config_val) |cv|
-                    cv.STRING
-                else
-                    default_str;
-
-                try map.put(b.allocator, option.name, .{ .STRING = value });
-            },
-            .INT => {
-                const user_override = b.option(i64, option.name, option.help);
-                const default_int = if (option.default) |d| d.INT else 0;
-                const value = if (user_override) |val|
-                    val
-                else if (!deps_satisfied)
-                    0
-                else if (config_val) |cv|
-                    cv.INT
-                else
-                    default_int;
-
-                if (deps_satisfied and (user_override != null or config_val != null)) {
-                    if (option.range) |range| {
-                        const min_val = range.min.resolve(map.*);
-                        const max_val = range.max.resolve(map.*);
-
-                        if (min_val) |min| {
-                            if (value < min) {
-                                b.invalid_user_input = true;
-                                std.log.err("Option '{s}' value {d} is less than range minimum {d}", .{ option.name, value, min });
-                                std.log.err("Range: {any}", .{range});
-                                return error.OutOfRange;
-                            }
-                        }
-                        if (max_val) |max| {
-                            if (value > max) {
-                                b.invalid_user_input = true;
-                                std.log.err("Option '{s}' value {d} is greater than range maximum {d}", .{ option.name, value, max });
-                                std.log.err("Range: {any}", .{range});
-                                return error.OutOfRange;
-                            }
-                        }
-                    }
-                }
-
-                try map.put(b.allocator, option.name, .{ .INT = value });
-            },
-            .HEX => {
-                const user_override = b.option([]const u8, option.name, option.help);
-                const default_hex = if (option.default) |d| d.HEX else "";
-                const value = if (user_override) |val|
-                    val
-                else if (!deps_satisfied)
-                    ""
-                else if (config_val) |cv|
-                    cv.HEX
-                else
-                    default_hex;
-
-                try map.put(b.allocator, option.name, .{ .HEX = value });
-            },
-            .TRISTATE => {
-                const default_tri = if (option.default) |d| d.TRISTATE else .unset;
-                const value = if (!deps_satisfied)
-                    .no
-                else if (config_val) |cv|
-                    cv.TRISTATE
-                else
-                    default_tri;
-                try map.put(b.allocator, option.name, .{ .TRISTATE = value });
-            },
-        }
-    }
-    return .{
-        .map = map.*,
-    };
-}
-
-pub fn parseZonConfig(allocator: std.mem.Allocator, source: [:0]const u8) !Options {
-    var diag: std.zon.parse.Diagnostics = undefined;
-    return std.zon.parse.fromSlice(Options, .{
-        .source = source,
-        .gpa = allocator,
-        .arena = allocator,
-        .diagnostics = &diag,
-    });
-}
-
-pub fn parseKConfigFile(self: @This(), allocator: std.mem.Allocator, source: []const u8, map: *Result.Map) !void {
-    var opt_types = std.StringHashMap(OptType).init(allocator);
-    defer opt_types.deinit();
-    try opt_types.ensureTotalCapacity(@intCast(self.options.len));
-    for (self.options) |opt| {
-        opt_types.putAssumeCapacity(opt.name, opt.type);
-    }
-
-    var lines = std.mem.splitScalar(u8, source, '\n');
-    while (lines.next()) |line| {
-        const trimmed = std.mem.trim(u8, line, " \t\r");
-        if (trimmed.len == 0) continue;
-
-        if (trimmed[0] == '#') {
-            var after_hash = trimmed[1..];
-            if (after_hash.len > 0 and after_hash[0] == ' ') after_hash = after_hash[1..];
-            if (std.mem.indexOf(u8, after_hash, " is not set")) |idx| {
-                var name = std.mem.trim(u8, after_hash[0..idx], " \t");
-                if (std.mem.startsWith(u8, name, "CONFIG_")) name = name["CONFIG_".len..];
-                if (name.len == 0) continue;
-
-                if (opt_types.get(name)) |opt_type| {
-                    switch (opt_type) {
-                        .BOOL => try map.put(allocator, name, .{ .BOOL = false }),
-                        .TRISTATE => try map.put(allocator, name, .{ .TRISTATE = .no }),
-                        .STRING => try map.put(allocator, name, .{ .STRING = "" }),
-                        .INT => try map.put(allocator, name, .{ .INT = 0 }),
-                        .HEX => try map.put(allocator, name, .{ .HEX = "" }),
-                    }
-                } else {
-                    try map.put(allocator, name, .{ .BOOL = false });
-                }
-            }
-            continue;
-        }
-
-        const eq_idx = std.mem.indexOfScalar(u8, trimmed, '=') orelse continue;
-        const key_raw = std.mem.trim(u8, trimmed[0..eq_idx], " \t");
-        const val_raw = std.mem.trim(u8, trimmed[eq_idx + 1 ..], " \t");
-
-        const name = if (std.mem.startsWith(u8, key_raw, "CONFIG_"))
-            key_raw["CONFIG_".len..]
-        else
-            key_raw;
-        if (name.len == 0) continue;
-
-        if (opt_types.get(name)) |opt_type| {
-            switch (opt_type) {
-                .BOOL => {
-                    const b_val = std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "1");
-                    try map.put(allocator, name, .{ .BOOL = b_val });
-                },
-                .TRISTATE => {
-                    const tri_val: @TypeOf(@as(OptValue, undefined).TRISTATE) =
-                        if (std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "m") or std.mem.eql(u8, val_raw, "1"))
-                            .yes
-                        else
-                            .no;
-                    try map.put(allocator, name, .{ .TRISTATE = tri_val });
-                },
-                .STRING => {
-                    const str = try unquoteString(allocator, val_raw);
-                    try map.put(allocator, name, .{ .STRING = str });
-                },
-                .INT => {
-                    const int_val = std.fmt.parseInt(i64, val_raw, 0) catch 0;
-                    try map.put(allocator, name, .{ .INT = int_val });
-                },
-                .HEX => {
-                    var hex_val = val_raw;
-                    if (std.mem.startsWith(u8, hex_val, "0x") or std.mem.startsWith(u8, hex_val, "0X")) {
-                        hex_val = hex_val[2..];
-                    }
-                    try map.put(allocator, name, .{ .HEX = hex_val });
-                },
-            }
-        } else {
-            if (std.mem.eql(u8, val_raw, "y") or std.mem.eql(u8, val_raw, "1")) {
-                try map.put(allocator, name, .{ .BOOL = true });
-            } else if (std.mem.eql(u8, val_raw, "n") or std.mem.eql(u8, val_raw, "0")) {
-                try map.put(allocator, name, .{ .BOOL = false });
-            } else if (val_raw.len >= 2 and val_raw[0] == '"' and val_raw[val_raw.len - 1] == '"') {
-                const str = try unquoteString(allocator, val_raw);
-                try map.put(allocator, name, .{ .STRING = str });
-            } else if (std.fmt.parseInt(i64, val_raw, 0)) |int_val| {
-                try map.put(allocator, name, .{ .INT = int_val });
-            } else |_| {
-                try map.put(allocator, name, .{ .STRING = val_raw });
-            }
-        }
-    }
-}
-
-fn unquoteString(allocator: std.mem.Allocator, raw: []const u8) ![]const u8 {
-    if (raw.len >= 2 and raw[0] == '"' and raw[raw.len - 1] == '"') {
-        const inner = raw[1 .. raw.len - 1];
-        if (std.mem.indexOfScalar(u8, inner, '\\') == null) {
-            return inner;
-        }
-        var buf = try allocator.alloc(u8, inner.len);
-        var i: usize = 0;
-        var j: usize = 0;
-        while (i < inner.len) {
-            if (inner[i] == '\\' and i + 1 < inner.len) {
-                i += 1;
-                buf[j] = inner[i];
-            } else {
-                buf[j] = inner[i];
-            }
-            j += 1;
-            i += 1;
-        }
-        return buf[0..j];
-    }
-    return raw;
 }
 
 test "KConfig default empty initialization" {
