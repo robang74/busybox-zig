@@ -93,7 +93,7 @@ test "extractAppletNames serializes applet_names to ZON" {
     defer arena.deinit();
     var alloc: std.Io.Writer.Allocating = .init(arena.allocator());
     try extractAppletNames(arena.allocator(), &alloc.writer, sample);
-    const written = try arena.allocator().dupeZ(u8, alloc.written());
+    const written = try arena.allocator().dupeSentinel(u8, alloc.written(), 0);
     var diag: std.zon.parse.Diagnostics = undefined;
     const parsed = try std.zon.parse.fromSlice([]const []const u8, .{
         .source = written,
