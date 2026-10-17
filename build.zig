@@ -76,6 +76,10 @@ pub fn build(b: *Build) !void {
 
     addUpdateSrc(b, bbbuilder, config_instance.path, busybox_dep);
 
+    const bbbuilder_run = b.addRunArtifact(bbbuilder);
+    bbbuilder_run.addPassthruArgs();
+    b.step("builder", "run the buildtool with PassthruArgs").dependOn(&bbbuilder_run.step);
+
     const headers = b.step("headers", "install generated headers");
     b.getInstallStep().dependOn(headers);
 
