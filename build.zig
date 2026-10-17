@@ -378,12 +378,16 @@ fn addUpdateSrc(
 
     // Scanner / code generator step for applets, configs, and Kbuild definitions
     const gen_build_files = b.addRunArtifact(bbbuilder);
+    gen_build_files.has_side_effects = true;
     gen_build_files.addArg("gen-build-files");
     const applet_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-applets-h=", "applet_insert.h");
     const usage_h_insert = gen_build_files.addPrefixedOutputFileArg("--output-usage-h=", "usage_insert.h");
     const kconfig_zon = gen_build_files.addPrefixedOutputFileArg("--output-kconfig-zon=", "KConfig.zon");
 
-    gen_build_files.addPrefixedDirectoryArg("--base-dir=", busybox_dep.path(""));
+    gen_build_files.addPrefixedFileArg("--config-in=", busybox_dep.path("Config.in"));
+    inline for (extra_dirs) |dir| {
+        gen_build_files.addPrefixedDirectoryArg("--extra-dir=", busybox_dep.path(dir));
+    }
 
     update_src_step.addCopyFileToSource(kconfig_zon, b.fmt("{s}/{s}", .{ path, "KConfig.zon" }));
 
@@ -409,6 +413,16 @@ fn addUpdateSrc(
     );
     update_src_step.addCopyFileToSource(usage_h, b.fmt("{s}/include/{s}", .{ path, "usage.h" }));
 }
+
+// these extra KConfig dirs are not handled by includes, but by makefiles
+const extra_dirs = .{
+    "applets",
+    "archival/libarchive",
+    "coreutils/libcoreutils",
+    "libbb/yescrypt",
+    "libpwdgrp",
+    "networking/libiproute",
+};
 
 const flags: []const []const u8 = &.{
     "-D_GNU_SOURCE",

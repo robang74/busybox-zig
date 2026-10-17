@@ -18,6 +18,8 @@ const KConfig = @This();
 
 pub const Index = u32;
 
+mainmenu: ?[]const u8 = null,
+
 /// All KConfig configuration options, topoligically sorted with dependencies before dependants.
 options: []const Option = &.{},
 
@@ -31,6 +33,7 @@ comments: []const Comment = &.{},
 cfiles: []const CFile = &.{},
 
 pub fn deinit(self: KConfig, allocator: std.mem.Allocator) void {
+    if (self.mainmenu) |m| allocator.free(m);
     for (self.options) |opt| {
         if (opt.name.len > 0) allocator.free(opt.name);
         if (opt.prompt) |p| allocator.free(p);
@@ -673,6 +676,7 @@ pub const Wip = struct {
     gpa: std.mem.Allocator,
     io: std.Io = undefined,
     basedir: std.Io.Dir = undefined,
+    mainmenu: ?[]const u8 = null,
     source_cb: ?SourceCallback = null,
     cfile_map: ?std.StringHashMap(std.ArrayList([]const u8)) = null,
     current_guard: ?[]const u8 = null,
@@ -705,6 +709,7 @@ pub const Wip = struct {
         comment,
         finished,
     } = .init,
+    verbose: bool = false,
 
     pub const SourceCallback = struct {
         context: *anyopaque,
@@ -751,6 +756,8 @@ pub const Wip = struct {
     }
 
     pub fn deinit(self: *Wip) void {
+        if (self.mainmenu) |m| self.gpa.free(m);
+        self.mainmenu = null;
         self.setGuard(null);
         self.current_file = null;
 
@@ -1132,6 +1139,8 @@ pub const Wip = struct {
         var split = std.mem.splitAny(u8, bytes, "\r\n");
 
         line: while (split.next()) |line| {
+            if (self.verbose) std.log.debug("Kconfig line: {s}", .{line});
+
             const trimmed_line = std.mem.trim(u8, line, &std.ascii.whitespace);
             if (std.mem.startsWith(u8, trimmed_line, "#")) {
                 continue :line;
@@ -1285,8 +1294,16 @@ pub const Wip = struct {
                 continue :line;
             }
 
-            // Ignored top-level directives
-            if (std.mem.startsWith(u8, trimmed_line, "mainmenu ")) {
+            // Handle 'mainmenu <title>'
+            if (std.mem.startsWith(u8, line_no_comment, "mainmenu") and
+                line_no_comment.len > "mainmenu".len and
+                (line_no_comment["mainmenu".len] == ' ' or line_no_comment["mainmenu".len] == '\t'))
+            {
+                try self.finishBlock();
+                const rest = std.mem.trim(u8, line_no_comment["mainmenu".len..], &std.ascii.whitespace);
+                const title = try self.getId(rest);
+                if (self.mainmenu) |old| self.gpa.free(old);
+                self.mainmenu = title;
                 continue :line;
             }
 
@@ -1519,9 +1536,13 @@ pub const Wip = struct {
         const final_comments = try self.comments.toOwnedSlice(self.gpa);
         self.comments = .empty;
 
+        const final_mainmenu = self.mainmenu;
+        self.mainmenu = null;
+
         self.state = .finished;
 
         return KConfig{
+            .mainmenu = final_mainmenu,
             .options = sorted_options,
             .menus = final_menus,
             .comments = final_comments,
@@ -1532,6 +1553,7 @@ pub const Wip = struct {
     /// Converts the WIP state into the final immutable `KConfig` instance.
     pub fn config(self: Wip) KConfig {
         return .{
+            .mainmenu = self.mainmenu,
             .options = self.options.items,
             .menus = self.menus.items,
             .comments = self.comments.items,
