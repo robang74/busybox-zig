@@ -13,6 +13,7 @@ pub fn build(b: *std.Build) void {
         .FEATURE_LIBBUSYBOX_STATIC = true,
         .FEATURE_SHARED_BUSYBOX = false,
         .CPIO = false,
+        .FEATURE_INIT_QUIET = false,
     });
 
     const translate_c = b.dependency("translate_c", .{});
@@ -73,7 +74,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .tag = oci_tag,
         .config = .{
-            .Entrypoint = &.{"/bin/sh"},
+            .Entrypoint = &.{"/init"},
         },
     });
 
@@ -103,5 +104,6 @@ pub fn build(b: *std.Build) void {
         .compression = .gzip_best,
     });
     layer.addFile(bb_exe_dep.artifact("busybox").getEmittedBin(), "bin/busybox");
+    layer.addSymlink("bin/busybox", "init");
     layer.addSymlinkFile(symlinks_zon);
 }
