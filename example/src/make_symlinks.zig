@@ -35,6 +35,10 @@ pub fn main(init: std.process.Init) !void {
             .dst = try std.fmt.allocPrint(arena, "bin/{s}", .{applet}),
         });
         try links.append(arena, .{
+            .src = "busybox",
+            .dst = try std.fmt.allocPrint(arena, "sbin/{s}", .{applet}),
+        });
+        try links.append(arena, .{
             .src = "/bin/busybox",
             .dst = try std.fmt.allocPrint(arena, "usr/bin/{s}", .{applet}),
         });
