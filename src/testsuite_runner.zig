@@ -163,6 +163,28 @@ pub fn run(init: std.process.Init, options: Options) !u8 {
     const new_path = try std.fmt.allocPrint(arena, "{s}:{s}", .{ abs_bin_path, existing_path });
     try init.environ_map.put("PATH", new_path);
 
+    // Clear host locale variables so LOCALE_SUPPORT=y tests run in the default C locale
+    // while still allowing individual tests to set LANG=... explicitly.
+    for ([_][]const u8{
+        "LANG",
+        "LANGUAGE",
+        "LC_ALL",
+        "LC_COLLATE",
+        "LC_CTYPE",
+        "LC_MESSAGES",
+        "LC_MONETARY",
+        "LC_NUMERIC",
+        "LC_TIME",
+        "LC_ADDRESS",
+        "LC_IDENTIFICATION",
+        "LC_MEASUREMENT",
+        "LC_NAME",
+        "LC_PAPER",
+        "LC_TELEPHONE",
+    }) |locale_var| {
+        _ = init.environ_map.swapRemove(locale_var);
+    }
+
     if (options.lib_path) |lib_path| {
         if (std.fs.path.dirname(lib_path)) |lib_dir| {
             if (cwd.realPathFileAlloc(io, lib_dir, arena)) |abs_lib_dir| {
@@ -695,6 +717,9 @@ fn sanitizeCopiedTests(io: std.Io, gpa: std.mem.Allocator, ts_dir: std.Io.Dir) !
         "testing \"taskset (set_aff, needs CAP_SYS_NICE)\" \\\n\t\"$a 0x1 $SHELL -c '$a -p \\$\\$ | grep \\\"current affinity mask: 1\\\" >/dev/null'; echo \\$?\" \\\n\t\"0\\n\" \"\" \"\"",
         "$a 0x1 true 2>/dev/null || SKIP=1\ntesting \"taskset (set_aff, needs CAP_SYS_NICE)\" \\\n\t\"$a 0x1 ${SHELL:-sh} -c '$a -p \\$\\$ | grep \\\"current affinity mask: 1\\\" >/dev/null'; echo \\$?\" \\\n\t\"0\\n\" \"\" \"\"\nSKIP=",
     );
+
+    // 6. Fix cpio.tests to use $ECHO instead of host shell's builtin echo -e (dash prints literal "-e")
+    try replaceInFile(io, gpa, ts_dir, "cpio.tests", "echo -e '../dont_write", "$ECHO -e '../dont_write");
 }
 
 test "parseArgs rejects missing arguments" {
