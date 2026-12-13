@@ -1,4 +1,9 @@
 .{
+    .{ "DESKTOP", .{ .BOOL = true } },
+    .{ "ASH", .{ .BOOL = true } },
+    .{ "HUSH", .{ .BOOL = true } },
+    .{ "LOGIN", .{ .BOOL = true } },
+    .{ "GETTY", .{ .BOOL = true } },
     .{ "FEATURE_NSLOOKUP_BIG", .{ .BOOL = false } },
     .{ "PLATFORM_MINGW32", .{ .BOOL = false } },
     .{ "PLATFORM_POSIX", .{ .BOOL = true } },
@@ -67,8 +72,16 @@
     .{ "NOHUP", .{ .BOOL = true } },
     .{ "FLOCK", .{ .BOOL = true } },
 
-    // Shell & text/utility applets
+    // Shell, compression & text/utility applets
     .{ "HUSH", .{ .BOOL = true } },
+    .{ "STATIC_SH", .{ .BOOL = true } },
+    .{ "ADD_SHELL", .{ .BOOL = true } },
+    .{ "REMOVE_SHELL", .{ .BOOL = true } },
+    .{ "BBCONFIG", .{ .BOOL = false } },
+    .{ "LZOPCAT", .{ .BOOL = true } },
+    .{ "UNLZOP", .{ .BOOL = true } },
+    .{ "NUKE", .{ .BOOL = true } },
+    .{ "UNCOMPRESS", .{ .BOOL = true } },
     .{ "BASE32", .{ .BOOL = true } },
     .{ "SPLIT", .{ .BOOL = true } },
     .{ "TREE", .{ .BOOL = true } },
@@ -79,6 +92,12 @@
     .{ "SCRIPT", .{ .BOOL = true } },
     .{ "SCRIPTREPLAY", .{ .BOOL = true } },
     .{ "SEEDRNG", .{ .BOOL = true } },
+
+    // wget w/ TLS support
+    .{ "WGET", .{ .BOOL = true } },
+    .{ "FEATURE_WGET_HTTPS", .{ .BOOL = true } },
+    .{ "TLS", .{ .BOOL = true } },
+    .{ "FEATURE_WGET_OPENSSL", .{ .BOOL = false } },
 
     // Networking & daemons
     .{ "NTPD", .{ .BOOL = true } },
