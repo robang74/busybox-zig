@@ -11,7 +11,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: mlugg/setup-zig@v2
-      - run: apt update && apt install -y zip unzip
+      - run: sudo apt update && sudo apt install -y zip unzip
       - run: zig env
       - run: zig build test fmt -Dfmtcheck
       - run: zig build -Dtarget=x86_64-linux-musl -Doptimize=small -p zig-out/x86_64-linux-musl
