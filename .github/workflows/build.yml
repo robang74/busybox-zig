@@ -12,7 +12,7 @@ on:
         description: "Release tag (e.g. 1_38_0)"
         type: string
         required: false
-        default: ""
+        default: "1_38_0"
 
 permissions:
   contents: write
