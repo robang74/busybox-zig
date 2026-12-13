@@ -22,7 +22,14 @@ This build code is MIT licensed; BusyBox itself is GPLv2 licensed.
 
 ---
 
-#### Static busybox, example
+### Static busybox, example
+
+Four targets provided in 7m 54s:
+
+- `busybox-aarch64-linux-musl`
+- `busybox-x86-linux-musl`
+- `busybox-x86_64-linux-musl`
+- `busybox-x86_64-windows-gnu`
 
 ```
 BusyBox v1.38.0 (2026-07-31 11:43:21 CEST) multi-call binary.
