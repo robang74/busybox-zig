@@ -2,6 +2,14 @@ name: Build
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.38.0); leave blank to skip GitHub Release"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -29,7 +37,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: busybox-x86-linux-musl
-          path: zig-out/x86_64-linux-musl/bin/busybox
+          path: zig-out/x86-linux-musl/bin/busybox
 
       - name: "upload artifacts aarch64-linux-musl"
         uses: actions/upload-artifact@v7
@@ -42,3 +50,33 @@ jobs:
         with:
           name: busybox-x86_64-windows-gnu
           path: zig-out/x86_64-windows-gnu/bin/busybox.exe
+
+  release:
+    needs: build
+    if: ${{ inputs.tag != '' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all four artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: busybox-*
+          merge-multiple: true
+
+      - name: Rename binaries with target suffixes for separate release assets
+        run: |
+          mkdir -p dist
+          cp -f release-assets/busybox "dist/busybox-x86_64-linux-musl" 2>/dev/null || true
+          # If multiple 'busybox' files exist from different artifacts, avoid overwriting:
+          find release-assets -type f | sort
+
+      - name: Publish separate release assets
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: Busybox ${{ inputs.tag }}
+          files: |
+            release-assets/busybox-x86_64-linux-musl/*
+            release-assets/busybox-x86-linux-musl/*
+            release-assets/busybox-aarch64-linux-musl/*
+            release-assets/busybox-x86_64-windows-gnu/*
