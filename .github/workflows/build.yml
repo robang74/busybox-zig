@@ -24,9 +24,30 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
       - uses: mlugg/setup-zig@v2
+
+      - name: Cache apt packages
+        uses: actions/cache@v6
+        with:
+          path: /var/cache/apt/archives
+          key: apt-${{ runner.os }}-${{ runner.arch }}-zip-unzip
+
       - name: Install zip and unzip
-        run: sudo apt-get update && sudo apt-get install -y zip unzip
+        run: |
+          sudo mkdir -p /var/cache/apt/archives/partial
+          sudo apt-get update && sudo apt-get install -y zip unzip
+
+      - name: Cache Zig build and global caches
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/zig
+            .zig-cache
+          key: zig-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('build.zig', 'build.zig.zon', '**/*.zig') }}
+          restore-keys: |
+            zig-${{ runner.os }}-${{ runner.arch }}-
+
       - run: zig env
       - run: zig build test fmt -Dfmtcheck
       - run: zig build -Dtarget=x86_64-linux-musl -Doptimize=small -p zig-out/x86_64-linux-musl
