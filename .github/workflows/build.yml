@@ -38,7 +38,7 @@ jobs:
       - name: Cache apt packages
         uses: actions/cache@v6
         with:
-          path: /var/cache/apt/archives
+          path: /var/cache/apt/archives/*.deb
           key: apt-${{ runner.os }}-${{ runner.arch }}-zip-unzip
 
       - name: Install zip and unzip
