@@ -1,9 +1,10 @@
 ## BusyBox built with Zig Build
 
-A native Zig build system for [BusyBox](https://busybox.net/), completely replacing
-upstream's GNU Make and Kbuild infrastructure with native `build.zig` steps in Zig 0.17.
+A native Zig build system for BusyBox, completely replacing upstream's GNU Make and Kbuild infrastructure with native `build.zig` steps in Zig 0.17. The advantage is clear: this building system takes 8 minutes to provide the same functional output that other buildings based on more conventional toolchains require one hour to make.
 
-This build code is MIT licensed; BusyBox itself is GPLv2 licensed.
+- This build code is GPLv2 licensed  by Roberto A. Foglietta,forked from [dasimmet/busybox](https://codeberg.org/dasimmet/busybox), based on the original `.forgejo/workflows/ci.yaml` released under MIT license by Tobias Simetsreiter [codeberg.org/dasimmet](https://codeberg.org/dasimmet)
+
+- While BusyBox itself is GPLv2 licensed.
 
 ### Key Features
 
