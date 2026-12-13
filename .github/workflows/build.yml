@@ -1,3 +1,11 @@
+#
+# (c) 2026, Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv2
+#
+# Based on the original .forgejo/workflows/ci.yaml released under MIT license
+# forked from https://codeberg.org/dasimmet/busybox
+# by Tobias Simetsreiter <codeberg.org/dasimmet>
+#
+
 name: Build
 
 on:
