@@ -1,11 +1,11 @@
-# BusyBox built with Zig Build
+## BusyBox built with Zig Build
 
 A native Zig build system for [BusyBox](https://busybox.net/), completely replacing
 upstream's GNU Make and Kbuild infrastructure with native `build.zig` steps in Zig 0.17.
 
 This build code is MIT licensed; BusyBox itself is GPLv2 licensed.
 
-## Key Features
+### Key Features
 
 - **No Kbuild / Make Dependency**: Compiles directly from upstream sources using Zig's C toolchain.
 - **Unix and Windows (busybox-w32) Support**: Targets both Linux/Unix and Windows natively with separate target based configurations.
@@ -22,13 +22,67 @@ This build code is MIT licensed; BusyBox itself is GPLv2 licensed.
 
 ---
 
-## Building
+#### Static busybox, example
 
-### Prerequisites
+```
+BusyBox v1.38.0 (2026-07-31 11:43:21 CEST) multi-call binary.
+BusyBox is copyrighted by many authors between 1998-2015.
+Licensed under GPLv2. See source distribution for detailed
+copyright notices.
+
+Usage: busybox [function [arguments]...]
+   or: busybox --list[-full]
+   or: busybox --show SCRIPT
+   or: busybox --install [-s] [DIR]
+   or: function [arguments]...
+
+	BusyBox is a multi-call binary that combines many common Unix
+	utilities into a single executable.  Most people will create a
+	link to busybox for each function they wish to use and BusyBox
+	will act like whatever it was invoked as.
+
+Currently defined functions:
+
+[, [[, acpid, addgroup, adduser, adjtimex, ar, arch, arp, arping, ascii, ash, awk, base32, base64, basename, bc, beep,
+blkdiscard, blkid, blockdev, bootchartd, brctl, bunzip2, bzcat, bzip2, cal, cat, chat, chattr, chgrp, chmod, chown,
+chpasswd, chpst, chroot, chrt, chvt, cksum, clear, cmp, comm, conspy, cp, cpio, crc32, crond, crontab, cryptpw,
+cttyhack, cut, date, dc, dd, deallocvt, delgroup, deluser, depmod, devmem, df, dhcprelay, diff, dirname, dmesg, dnsd,
+dnsdomainname, dos2unix, dpkg, dpkg-deb, du, dumpkmap, dumpleases, echo, ed, egrep, eject, env, envdir, envuidgid,
+ether-wake, expand, expr, factor, fakeidentd, fallocate, false, fatattr, fbset, fbsplash, fdflush, fdformat, fdisk,
+fgconsole, fgrep, find, findfs, flash_eraseall, flash_lock, flash_unlock, flashcp, flock, fold, free, freeramdisk,
+fsck, fsck.minix, fsfreeze, fstrim, fsync, ftpd, ftpget, ftpput, fuser, getfattr, getopt, getty, grep, groups, gunzip,
+gzip, halt, hd, hdparm, head, hexdump, hexedit, hostid, hostname, httpd, hush, hwclock, i2cdetect, i2cdump, i2cget,
+i2cset, i2ctransfer, id, ifconfig, ifdown, ifenslave, ifplugd, ifup, inetd, init, inotifyd, insmod, install, ionice,
+iostat, ip, ipaddr, ipcalc, ipcrm, ipcs, iplink, ipneigh, iproute, iprule, iptunnel, kbd_mode, kill, killall,
+killall5, klogd, last, less, link, linux32, linux64, linuxrc, ln, loadfont, loadkmap, logger, login, logname, logread,
+losetup, lpd, lpq, lpr, ls, lsattr, lsblk, lsmod, lsof, lspci, lsscsi, lsusb, lzcat, lzma, lzop, makedevs, makemime,
+man, md5sum, mdev, mesg, microcom, mim, mkdir, mkdosfs, mke2fs, mkfifo, mkfs.ext2, mkfs.minix, mkfs.reiser, mkfs.vfat,
+mknod, mkpasswd, mkswap, mktemp, modinfo, modprobe, more, mount, mountpoint, mpstat, mt, mv, nameif, nanddump,
+nandwrite, nbd-client, nc, netcat, netstat, nice, nl, nmeter, nohup, nologin, nproc, nsenter, nslookup, ntpd, od,
+openvt, partprobe, passwd, paste, patch, pgrep, pidof, ping, ping6, pipe_progress, pivot_root, pkill, pmap,
+popmaildir, poweroff, powertop, printenv, printf, ps, pscan, pstree, pwd, pwdx, raidautorun, rdate, rdev, readahead,
+readlink, readprofile, realpath, reboot, reformime, renice, reset, resize, resume, rev, rfkill, rm, rmdir, rmmod,
+route, rpm, rpm2cpio, rtcwake, run-init, run-parts, runlevel, runsv, runsvdir, rx, script, scriptreplay, sed, seedrng,
+sendmail, seq, setarch, setconsole, setfattr, setfont, setkeycodes, setlogcons, setpriv, setserial, setsid, setuidgid,
+sh, sha1sum, sha256sum, sha384sum, sha3sum, sha512sum, showkey, shred, shuf, slattach, sleep, smemcap, softlimit,
+sort, split, ssl_client, ssl_server, start-stop-daemon, stat, strings, stty, su, sulogin, sum, sv, svc, svlogd, svok,
+swapoff, swapon, switch_root, sync, sysctl, syslogd, tac, tail, tar, taskset, tcpsvd, tee, telnet, telnetd, test,
+tftp, tftpd, time, timeout, top, touch, tr, traceroute, traceroute6, tree, true, truncate, ts, tsort, tty, ttysize,
+tunctl, ubiattach, ubidetach, ubimkvol, ubirename, ubirmvol, ubirsvol, ubiupdatevol, udhcpc, udhcpc6, udhcpd, udpsvd,
+uevent, umount, uname, unexpand, uniq, unix2dos, unlink, unlzma, unshare, unxz, unzip, uptime, users, usleep,
+uudecode, uuencode, uuidgen, vconfig, vi, vlock, vmstat, volname, w, wall, watch, watchdog, wc, wget, which, who,
+whoami, whois, xargs, xxd, xz, xzcat, yes, zcat, zcip
+```
+
+---
+
+### Building
+
+#### Prerequisites
 
 Zig `0.17.0`
 
-### Compile BusyBox
+#### Compile BusyBox
 
 Build the static `bb` library and the `busybox` multicall binary:
 
@@ -45,7 +99,7 @@ Test the build:
 ./zig-out/bin/busybox echo "Hello from Zig BusyBox!"
 ```
 
-### Release & Optimization Modes
+#### Release & Optimization Modes
 
 Build a size-optimized release binary (`ReleaseSmall`):
 
@@ -53,7 +107,7 @@ Build a size-optimized release binary (`ReleaseSmall`):
 zig build -Doptimize=ReleaseSmall
 ```
 
-### Cross-Compilation
+#### Cross-Compilation
 
 To cross-compile for other architectures and operating systems, pass `-Dtarget`:
 
@@ -79,11 +133,11 @@ zig build -Dtarget=x86_64-linux-musl -Doptimize=ReleaseSmall -p zig-out/x86_64-l
 
 ---
 
-## Configuration
+### Configuration
 
 BusyBox options can be configured in three ways:
 
-### 1. Command-Line Options (`-D<OPTION>=<value>`)
+#### 1. Command-Line Options (`-D<OPTION>=<value>`)
 
 Individual Kconfig options can be toggled directly from the command line:
 
@@ -98,7 +152,7 @@ zig build -DFEATURE_SH_EMBEDDED_SCRIPTS=true
 zig build -DFEATURE_COPYBUF_KB=8
 ```
 
-### 2. Kconfig `.config` / Defconfig Files (`-Dkconfigfile`)
+#### 2. Kconfig `.config` / Defconfig Files (`-Dkconfigfile`)
 
 Load an existing BusyBox `.config` or `defconfig` file (such as configurations from upstream BusyBox's `configs/` directory):
 
@@ -108,7 +162,7 @@ zig build -Dkconfigfile=path/to/TEST_rh9_defconfig
 
 Partial configuration files are fully supported; any missing options are automatically populated with target-appropriate defaults.
 
-### 3. Zon Configuration Files (`-Dkconfigzonfile`)
+###v 3. Zon Configuration Files (`-Dkconfigzonfile`)
 
 Load a `.zon` formatted configuration file:
 
@@ -122,9 +176,9 @@ The fully resolved configuration is also exported as `Config.zon` to `zig-out/in
 
 ---
 
-## Build Architecture
+### Build Architecture
 
-### Build Process
+#### Build Process
 
 BusyBox source files contain embedded `//config:`, `//usage:`, and `//applet:` metadata snippets. To replicate the Kbuild infrastructure with Zig:
 
@@ -135,7 +189,7 @@ BusyBox source files contain embedded `//config:`, `//usage:`, and `//applet:` m
    and resolves the active C source files (`cfiles`) to compile based on the active
    options.
 
-### Implicit `autoconf.h` Inclusion
+#### Implicit `autoconf.h` Inclusion
 
 Upstream BusyBox C sources rely on `-include autoconf.h` to access configuration macros.
 To ensure compatibility with Zig's module caching without polluting compiler working directories,
@@ -148,7 +202,7 @@ To ensure compatibility with Zig's module caching without polluting compiler wor
 
 This allows `#include "autoconf.h"` to resolve across all compilation units using `-I` include paths provided by Zig `LazyPath`s.
 
-### Regenerating Sources and `KConfig.zon`
+#### Regenerating Sources and `KConfig.zon`
 
 When upgrading or changing the underlying BusyBox upstream sources, regenerate the configuration database and generated headers using `update-src`:
 
@@ -191,7 +245,7 @@ All targets listed below are tested and verified to compile cleanly with the nat
 | **s390x (IBM Z)**       | `s390x-linux-musl`         | musl  | Static  | Verified |
 | **LoongArch (64-bit)**  | `loongarch64-linux-musl`   | musl  | Static  | Verified |
 
-### CI Pre-Built Artifacts
+#### CI Pre-Built Artifacts
 
 Continuous integration automatically runs tests, checks formatting,
 and produces `ReleaseSmall` binaries for the following targets, uploaded as workflow artifacts:
@@ -202,7 +256,7 @@ and produces `ReleaseSmall` binaries for the following targets, uploaded as work
 
 ---
 
-## Testing and Formatting
+### Testing and Formatting
 
 Run the unit tests across all Zig sources and the full BusyBox testsuite:
 
