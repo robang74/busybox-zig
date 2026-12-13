@@ -63,7 +63,7 @@ jobs:
       - run: zig build -Dtarget=aarch64-linux-musl -Doptimize=small -p zig-out/aarch64-linux-musl
       - run: zig build -Dtarget=x86_64-windows-gnu -Doptimize=small -p zig-out/x86_64-windows-gnu
 
-      - name: Package archives with LICENSE.txt
+      - name: Package archives
         env:
           RAW_TAG: ${{ inputs.tag }}
         run: |
@@ -80,14 +80,12 @@ jobs:
             pkg_dir="staging/$target"
             mkdir -p "$pkg_dir"
             cp -f "zig-out/$target/bin/busybox" "$pkg_dir/busybox"
-            cp -f LICENSE "$pkg_dir/LICENSE.txt"
             tar -czf "dist/busybox-${target}-${VERSION}.tar.gz" -C "$pkg_dir" .
           done
 
           win_dir="staging/x86_64-windows-gnu"
           mkdir -p "$win_dir"
           cp -f "zig-out/x86_64-windows-gnu/bin/busybox.exe" "$win_dir/busybox.exe"
-          cp -f LICENSE "$win_dir/LICENSE.txt"
           (cd "$win_dir" && zip -q "$GITHUB_WORKSPACE/dist/busybox-x86_64-windows-gnu-${VERSION}.zip" busybox.exe LICENSE.txt)
 
       - name: Upload x86_64-linux-musl package
